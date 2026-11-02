@@ -523,6 +523,9 @@ pub enum Tag {
         use_direct_blit: bool,
     },
 
+    /// `PlaceObject2` with more optional fields (code 70).
+    PlaceObject3(PlaceObject),
+
     /// Imports characters exported by another SWF (code 71).
     ///
     /// It's written like `ImportAssets`, with two reserved bytes, 1 and 0,
@@ -1088,10 +1091,14 @@ pub struct Point {
     pub y: f64,
 }
 
-/// The fields of a `PlaceObject2` tag.
+/// The fields of a `PlaceObject2` or `PlaceObject3` tag.
+///
+/// `PlaceObject2` has no fields marked as `PlaceObject3` only, so setting them is
+/// an error there.
 ///
 /// ```ron
 /// PlaceObject2(depth: 1, character: 2, name: "clip")
+/// PlaceObject3(depth: 1, character: 2, blend_mode: Multiply)
 /// ```
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -1138,6 +1145,55 @@ pub struct PlaceObject {
     /// Defaults to the events of the clip actions combined.
     #[serde(default)]
     pub all_clip_events: Option<Vec<ClipEvent>>,
+
+    /// The class name (`PlaceObject3` only).
+    #[serde(default)]
+    pub class_name: Option<NullTerminatedSwfString>,
+
+    /// `PlaceFlagHasImage` (`PlaceObject3` only).
+    #[serde(default)]
+    pub has_image: bool,
+
+    /// `BlendMode` (`PlaceObject3` only).
+    #[serde(default)]
+    pub blend_mode: Option<BlendMode>,
+
+    /// `BitmapCache` (`PlaceObject3` only).
+    ///
+    /// Values other than 0 and 1 are an error.
+    #[serde(default)]
+    pub bitmap_cache: Option<u8>,
+
+    /// `Visible` (`PlaceObject3` only).
+    ///
+    /// Values other than 0 and 1 are an error.
+    #[serde(default)]
+    pub visible: Option<u8>,
+
+    /// `BackgroundColor`, stored as `RGBA` (`PlaceObject3` only).
+    ///
+    /// Its flag is `PlaceFlagOpaqueBackground`.
+    #[serde(default)]
+    pub background_color: Option<Color>,
+}
+
+/// A `BlendMode`, with its value, in `PlaceObject3`.
+#[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
+pub enum BlendMode {
+    Normal = 0,
+    Layer = 2,
+    Multiply = 3,
+    Screen = 4,
+    Lighten = 5,
+    Darken = 6,
+    Difference = 7,
+    Add = 8,
+    Subtract = 9,
+    Invert = 10,
+    Alpha = 11,
+    Erase = 12,
+    Overlay = 13,
+    HardLight = 14,
 }
 
 /// A transformation matrix (`MATRIX`), which transforms a point `(x, y)` into
