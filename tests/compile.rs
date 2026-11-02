@@ -495,6 +495,7 @@ const STRUCTS: &[&str] = &[
     r#"EnableDebugger2(password: "a"{})"#,
     "SetTabIndex(depth: 1, tab_index: 0{})",
     "FileAttributes(action_script_3: false{})",
+    "PlaceObject3(depth: 1{})",
     r#"ImportAssets2(url: "a", assets: []{})"#,
     "DefineFontAlignZones(font: 1, csm_table_hint: Thin, zones: []{})",
     "DefineFontAlignZones(
@@ -725,6 +726,7 @@ fn data_errors() {
 const STRING_FIELDS: &[&str] = &[
     "Protect(password: {})",
     "PlaceObject2(depth: 1, name: {})",
+    "PlaceObject3(depth: 1, class_name: {})",
     "NameCharacter(character: 1, name: {})",
     "FrameLabel({})",
     "FrameLabel(label: {})",
@@ -2386,6 +2388,201 @@ fn clip_action_errors() {
         ),
         r#"tag #0: clip_actions: clip action #1: failed to read file "x": no file named x"#
     );
+}
+
+#[test]
+fn place_object_3() {
+    // Like in PlaceObject2, the body is the flags (16-bit here), the depth,
+    // and the fields that are set.
+    assert_eq!(
+        compile_tags!("PlaceObject3(depth: 0x1234, character: 0x5678)"),
+        [
+            0x86, 0x11, // header
+            0x02, 0x00, // flags
+            0x34, 0x12, // depth
+            0x78, 0x56, // character
+        ]
+    );
+    assert_eq!(
+        compile_tags!("PlaceObject3(depth: 0x1234, move: true)"),
+        [
+            0x84, 0x11, // header
+            0x01, 0x00, // flags
+            0x34, 0x12, // depth
+        ]
+    );
+    assert_eq!(
+        compile_tags!(
+            r##"PlaceObject3(
+                depth: 1,
+                move: true,
+                character: 2,
+                matrix: (),
+                color_transform: (),
+                ratio: 0x0304,
+                name: "ab",
+                clip_depth: 5,
+                clip_actions: [],
+                class_name: "cd",
+                has_image: true,
+                blend_mode: Multiply,
+                bitmap_cache: 1,
+                visible: 0,
+                background_color: "#22334411",
+            )"##
+        ),
+        [
+            0xA3, 0x11, // header
+            0xFF, 0x7E, // flags
+            0x01, 0x00, // depth
+            0x63, 0x64, 0x00, // class name
+            0x02, 0x00, // character
+            0x00, // matrix
+            0x00, // color transform
+            0x04, 0x03, // ratio
+            0x61, 0x62, 0x00, // name
+            0x05, 0x00, // clip depth
+            0x03, // blend mode
+            0x01, // bitmap cache
+            0x00, // visible
+            0x22, 0x33, 0x44, 0x11, // background color
+            0x00, 0x00, // clip actions: reserved
+            0x00, 0x00, 0x00, 0x00, // clip actions: all events
+            0x00, 0x00, 0x00, 0x00, // clip actions: end
+        ]
+    );
+}
+
+#[test]
+fn place_object_3_fields() {
+    // The class name comes before the character.
+    assert_eq!(
+        compile_tags!(r#"PlaceObject3(depth: 1, character: 2, class_name: "a.B")"#),
+        [
+            0x8A, 0x11, // header
+            0x02, 0x08, // flags
+            0x01, 0x00, // depth
+            0x61, 0x2E, 0x42, 0x00, // class name
+            0x02, 0x00, // character
+        ]
+    );
+    // The has image flag doesn't change which fields are written.
+    assert_eq!(
+        compile_tags!("PlaceObject3(depth: 1, has_image: true)"),
+        [
+            0x84, 0x11, // header
+            0x00, 0x10, // flags
+            0x01, 0x00, // depth
+        ]
+    );
+    assert_eq!(
+        compile_tags!("PlaceObject3(depth: 1, character: 2, has_image: true)"),
+        [
+            0x86, 0x11, // header
+            0x02, 0x10, // flags
+            0x01, 0x00, // depth
+            0x02, 0x00, // character
+        ]
+    );
+    assert_eq!(
+        compile_tags!(r#"PlaceObject3(depth: 1, class_name: "a", has_image: true)"#),
+        [
+            0x86, 0x11, // header
+            0x00, 0x18, // flags
+            0x01, 0x00, // depth
+            0x61, 0x00, // class name
+        ]
+    );
+    assert_eq!(
+        compile_tags!("PlaceObject3(depth: 1, bitmap_cache: 0, visible: 1)"),
+        [
+            0x86, 0x11, // header
+            0x00, 0x24, // flags
+            0x01, 0x00, // depth
+            0x00, // bitmap cache
+            0x01, // visible
+        ]
+    );
+    // Clip actions come after the fields of PlaceObject3.
+    assert_eq!(
+        compile_tags!(
+            r#"PlaceObject3(depth: 1, visible: 1, clip_actions: [
+                (events: [Load], actions: InlineBytes("00")),
+            ])"#
+        ),
+        [
+            0x98, 0x11, // header
+            0x80, 0x20, // flags
+            0x01, 0x00, // depth
+            0x01, // visible
+            0x00, 0x00, // reserved
+            0x01, 0x00, 0x00, 0x00, // all events
+            0x01, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, // Load, size
+            0x00, // actions
+            0x00, 0x00, 0x00, 0x00, // end
+        ]
+    );
+}
+
+#[test]
+fn blend_modes() {
+    for (blend_mode, value) in [
+        ("Normal", 0),
+        ("Layer", 2),
+        ("Multiply", 3),
+        ("Screen", 4),
+        ("Lighten", 5),
+        ("Darken", 6),
+        ("Difference", 7),
+        ("Add", 8),
+        ("Subtract", 9),
+        ("Invert", 10),
+        ("Alpha", 11),
+        ("Erase", 12),
+        ("Overlay", 13),
+        ("HardLight", 14),
+    ] {
+        assert_eq!(
+            compile_tags!(format!("PlaceObject3(depth: 1, blend_mode: {blend_mode})")),
+            [
+                0x85, 0x11, // header
+                0x00, 0x02, // flags
+                0x01, 0x00, // depth
+                value,
+            ],
+            "{blend_mode}"
+        );
+    }
+}
+
+#[test]
+fn place_object_3_errors() {
+    assert_err!(
+        tag_err!(r##"PlaceObject3(depth: 1, background_color: "#FF0000")"##),
+        "tag #1: background_color: the color has no alpha, but is stored as RGBA"
+    );
+    for field in ["bitmap_cache", "visible"] {
+        assert_err!(
+            tag_err!(format!("PlaceObject3(depth: 1, {field}: 2)")),
+            format!("tag #1: {field}: 2 can't be written, only 0 and 1 can")
+        );
+    }
+
+    // PlaceObject2 can't encode the fields of PlaceObject3.
+    for field in [
+        r#"class_name: "a""#,
+        "has_image: true",
+        "blend_mode: Normal",
+        "bitmap_cache: 0",
+        "visible: 1",
+        r##"background_color: "#00000000""##,
+    ] {
+        let name = field.split(':').next().unwrap();
+        assert_err!(
+            tag_err!(format!("PlaceObject2(depth: 1, {field})")),
+            format!("tag #1: {name}: PlaceObject2 cannot encode it, PlaceObject3 can")
+        );
+    }
 }
 
 #[test]
