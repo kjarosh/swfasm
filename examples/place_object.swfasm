@@ -37,6 +37,13 @@ Swf(
             depth: 2,
             matrix: (translate_x: 300),
         ),
+        PlaceObject3(
+            depth: 3,
+            character: 1,
+            blend_mode: Multiply,
+            bitmap_cache: 1,
+            background_color: "#336699FF",
+        ),
         ShowFrame,
 
         // Frame 2
@@ -46,10 +53,17 @@ Swf(
             matrix: (rotate_skew0: 1, rotate_skew1: -1),
         ),
         RemoveObject(character: 1, depth: 2),
+        PlaceObject3(
+            depth: 3,
+            move: true,
+            blend_mode: Normal,
+            visible: 0,
+        ),
         ShowFrame,
 
         // Frame 3
         RemoveObject2(depth: 1),
+        RemoveObject2(depth: 3),
         ShowFrame,
         End,
     ],
