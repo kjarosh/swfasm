@@ -5,10 +5,10 @@
 use super::color_transform::convert_color_transform;
 use super::matrix::convert_matrix;
 use super::{Compiler, read_data};
-use crate::source::{ClipAction, ClipEvent, Tag};
+use crate::source::{ClipAction, ClipEvent, PlaceObject, Tag};
 use anyhow::{Context, Result, bail};
 use std::borrow::Cow;
-use swf::{ClipEventFlag, PlaceObject, PlaceObjectAction};
+use swf::{ClipEventFlag, PlaceObjectAction};
 
 /// Data read for a `PlaceObject` tag, which the converted tag borrows.
 #[derive(Default)]
@@ -24,11 +24,9 @@ pub(super) fn convert<'a>(
     swf_version: u8,
     compiler: &Compiler,
     data: &'a mut PlaceObjectData<'a>,
-) -> Result<PlaceObject<'a>> {
-    if let Tag::PlaceObject2 {
-        clip_actions: Some(clip_actions),
-        ..
-    } = tag
+) -> Result<swf::PlaceObject<'a>> {
+    if let Tag::PlaceObject2(place_object) = tag
+        && let Some(clip_actions) = &place_object.clip_actions
     {
         data.clip_actions = clip_actions
             .iter()
@@ -53,7 +51,7 @@ pub(super) fn convert<'a>(
             {
                 bail!("color_transform: PlaceObject cannot encode non-default alpha terms");
             }
-            PlaceObject {
+            swf::PlaceObject {
                 version: 1,
                 action: PlaceObjectAction::Place(*character),
                 depth: *depth,
@@ -77,55 +75,68 @@ pub(super) fn convert<'a>(
                 amf_data: None,
             }
         }
-        Tag::PlaceObject2 {
-            depth,
-            r#move,
-            character,
-            matrix,
-            color_transform,
-            ratio,
-            name,
-            clip_depth,
-            clip_actions,
-            all_clip_events,
-        } => PlaceObject {
-            version: 2,
-            action: match (r#move, character) {
-                (false, Some(character)) => PlaceObjectAction::Place(*character),
-                (true, None) => PlaceObjectAction::Modify,
-                (true, Some(character)) => PlaceObjectAction::Replace(*character),
-                (false, None) => PlaceObjectAction::None,
-            },
-            depth: *depth,
-            matrix: matrix
-                .as_ref()
-                .map(convert_matrix)
-                .transpose()
-                .context("matrix")?,
-            color_transform: color_transform
-                .as_ref()
-                .map(convert_color_transform)
-                .transpose()
-                .context("color_transform")?,
-            ratio: *ratio,
-            name: name.as_ref().map(|s| s.as_swf_str()),
-            clip_depth: *clip_depth,
-            class_name: None,
-            filters: None,
-            background_color: None,
-            blend_mode: None,
-            clip_actions: convert_clip_actions(
-                clip_actions.as_deref(),
-                all_clip_events.as_deref(),
-                &data.clip_actions,
-                swf_version,
-            )?,
-            has_image: false,
-            is_bitmap_cached: None,
-            is_visible: None,
-            amf_data: None,
-        },
+        Tag::PlaceObject2(place_object) => {
+            convert_place_object(place_object, 2, &data.clip_actions, swf_version)?
+        }
         _ => panic!("not a PlaceObject tag: {tag:?}"),
+    })
+}
+
+/// Converts a `PlaceObject2` tag, given the data of its clip actions.
+fn convert_place_object<'a>(
+    place_object: &'a PlaceObject,
+    version: u8,
+    clip_action_data: &'a [Cow<'a, [u8]>],
+    swf_version: u8,
+) -> Result<swf::PlaceObject<'a>> {
+    let PlaceObject {
+        depth,
+        r#move,
+        character,
+        matrix,
+        color_transform,
+        ratio,
+        name,
+        clip_depth,
+        clip_actions,
+        all_clip_events,
+    } = place_object;
+    Ok(swf::PlaceObject {
+        version,
+        action: match (r#move, character) {
+            (false, Some(character)) => PlaceObjectAction::Place(*character),
+            (true, None) => PlaceObjectAction::Modify,
+            (true, Some(character)) => PlaceObjectAction::Replace(*character),
+            (false, None) => PlaceObjectAction::None,
+        },
+        depth: *depth,
+        matrix: matrix
+            .as_ref()
+            .map(convert_matrix)
+            .transpose()
+            .context("matrix")?,
+        color_transform: color_transform
+            .as_ref()
+            .map(convert_color_transform)
+            .transpose()
+            .context("color_transform")?,
+        ratio: *ratio,
+        name: name.as_ref().map(|s| s.as_swf_str()),
+        clip_depth: *clip_depth,
+        class_name: None,
+        filters: None,
+        background_color: None,
+        blend_mode: None,
+        clip_actions: convert_clip_actions(
+            clip_actions.as_deref(),
+            all_clip_events.as_deref(),
+            clip_action_data,
+            swf_version,
+        )?,
+        has_image: false,
+        is_bitmap_cached: None,
+        is_visible: None,
+        amf_data: None,
     })
 }
 

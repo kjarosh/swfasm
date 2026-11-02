@@ -329,7 +329,7 @@ fn write_tag(tag: &Tag, swf_version: u8, compiler: &Compiler, output: &mut Vec<u
         Tag::DefineShape(shape) => {
             swf::Tag::DefineShape(Box::new(shape::convert(shape, swf_version)?))
         }
-        Tag::PlaceObject { .. } | Tag::PlaceObject2 { .. } => {
+        Tag::PlaceObject { .. } | Tag::PlaceObject2(_) => {
             place_object_data = PlaceObjectData::default();
             let place_object =
                 place_object::convert(tag, swf_version, compiler, &mut place_object_data)?;
