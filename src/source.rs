@@ -288,53 +288,7 @@ pub enum Tag {
 
     /// Places a character on the display list, or modifies one placed earlier
     /// (code 26).
-    ///
-    /// The optional fields are written only when set, along with the flags
-    /// saying that they are present.
-    PlaceObject2 {
-        /// The depth of the character.
-        depth: u16,
-
-        /// Whether to modify the character at the depth (the `PlaceFlagMove`
-        /// flag).
-        #[serde(default)]
-        r#move: bool,
-
-        /// The ID of the character to place.
-        #[serde(default)]
-        character: Option<u16>,
-
-        /// The transformation matrix.
-        #[serde(default)]
-        matrix: Option<Matrix>,
-
-        /// The color transform.
-        #[serde(default)]
-        color_transform: Option<ColorTransform>,
-
-        /// The morph ratio, from 0 (the start shape) to 65535 (the end shape).
-        #[serde(default)]
-        ratio: Option<u16>,
-
-        /// The instance name.
-        #[serde(default)]
-        name: Option<NullTerminatedSwfString>,
-
-        /// Makes the character a clipping mask for the characters up to this
-        /// depth.
-        #[serde(default)]
-        clip_depth: Option<u16>,
-
-        /// Event handlers of a sprite, in AVM1.
-        #[serde(default)]
-        clip_actions: Option<Vec<ClipAction>>,
-
-        /// The events of all the clip actions (`AllEventFlags`).
-        ///
-        /// Defaults to the events of the clip actions combined.
-        #[serde(default)]
-        all_clip_events: Option<Vec<ClipEvent>>,
-    },
+    PlaceObject2(PlaceObject),
 
     /// Removes the character at a depth from the display list (code 28).
     RemoveObject2 {
@@ -1132,6 +1086,58 @@ pub enum ShapeRecord {
 pub struct Point {
     pub x: f64,
     pub y: f64,
+}
+
+/// The fields of a `PlaceObject2` tag.
+///
+/// ```ron
+/// PlaceObject2(depth: 1, character: 2, name: "clip")
+/// ```
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PlaceObject {
+    /// The depth of the character.
+    pub depth: u16,
+
+    /// Whether to modify the character at the depth (the `PlaceFlagMove`
+    /// flag).
+    #[serde(default)]
+    pub r#move: bool,
+
+    /// The ID of the character to place.
+    #[serde(default)]
+    pub character: Option<u16>,
+
+    /// The transformation matrix.
+    #[serde(default)]
+    pub matrix: Option<Matrix>,
+
+    /// The color transform.
+    #[serde(default)]
+    pub color_transform: Option<ColorTransform>,
+
+    /// The morph ratio, from 0 (the start shape) to 65535 (the end shape).
+    #[serde(default)]
+    pub ratio: Option<u16>,
+
+    /// The instance name.
+    #[serde(default)]
+    pub name: Option<NullTerminatedSwfString>,
+
+    /// Makes the character a clipping mask for the characters up to this
+    /// depth.
+    #[serde(default)]
+    pub clip_depth: Option<u16>,
+
+    /// Event handlers of a sprite, in AVM1.
+    #[serde(default)]
+    pub clip_actions: Option<Vec<ClipAction>>,
+
+    /// The events of all the clip actions (`AllEventFlags`).
+    ///
+    /// Defaults to the events of the clip actions combined.
+    #[serde(default)]
+    pub all_clip_events: Option<Vec<ClipEvent>>,
 }
 
 /// A transformation matrix (`MATRIX`), which transforms a point `(x, y)` into
