@@ -1,4 +1,4 @@
-// A font with three glyphs, shown by a text.
+// A font with three glyphs and their codes, shown by a text.
 Swf(
     version: 10,
     tags: [
@@ -30,6 +30,11 @@ Swf(
                     CurvedEdge(control_dx: -20, control_dy: 20, anchor_dx: -20, anchor_dy: -20),
                 ]),
             ],
+        ),
+        DefineFontInfo(
+            font: 1,
+            name: "Shapes",
+            codes: [65, 66, 67],                   // one per glyph
         ),
 
         // DefineText, with the glyphs 0, 1, 2 and 0 of the font in blue.
