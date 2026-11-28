@@ -5,6 +5,7 @@ mod font;
 mod matrix;
 mod place_object;
 mod shape;
+mod text;
 mod video;
 
 use crate::files::{FileProvider, NoFiles};
@@ -320,6 +321,7 @@ fn write_tag(tag: &Tag, swf_version: u8, compiler: &Compiler, output: &mut Vec<u
         Tag::DefineFont { id, glyphs } => {
             swf::Tag::DefineFont(font::convert_define_font(*id, glyphs, swf_version)?)
         }
+        Tag::DefineText(text) => swf::Tag::DefineText(Box::new(text::convert_define_text(text)?)),
         Tag::RemoveObject { character, depth } => swf::Tag::RemoveObject(RemoveObject {
             depth: *depth,
             character_id: Some(*character),

@@ -173,6 +173,9 @@ pub enum Tag {
         glyphs: Vec<Shape>,
     },
 
+    /// Defines a text made of glyphs of fonts (code 11).
+    DefineText(DefineText),
+
     /// AVM1 actions run in the current frame (code 12).
     ///
     /// The data is AVM1 bytecode.
@@ -1148,6 +1151,109 @@ pub enum ButtonState {
 
     /// `ButtonStateHitTest`.
     HitTest = 1 << 3,
+}
+
+/// A text, from a `DefineText` tag.
+///
+/// ```ron
+/// DefineText(
+///     id: 2,
+///     bounds: (y: -10, width: 30, height: 10),
+///     records: [
+///         (font: 1, color: "#0000FF", height: 10, glyphs: [
+///             (index: 0, advance: 15),
+///             (index: 1, advance: 15),
+///         ]),
+///     ],
+/// )
+/// ```
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DefineText {
+    /// The character ID.
+    pub id: u16,
+
+    /// The bounds of the text (`TextBounds`).
+    pub bounds: Rect,
+
+    /// The transformation matrix (`TextMatrix`).
+    ///
+    /// Defaults to the identity matrix.
+    #[serde(default)]
+    pub matrix: Matrix,
+
+    /// The text records (`TextRecords`).
+    ///
+    /// They are followed by the end of the records, which is appended
+    /// automatically. `GlyphBits` and `AdvanceBits` are written as the fewest
+    /// bits that fit all glyph indices and advances of the records.
+    #[serde(default)]
+    pub records: Vec<TextRecord>,
+}
+
+/// A text record (`TEXTRECORD`), in `DefineText`.
+///
+/// The optional fields are written only when set, along with the flags saying
+/// that they are present.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TextRecord {
+    /// The character ID of the font (`FontID`).
+    ///
+    /// It shares its flag (`StyleFlagsHasFont`) with `height`, so setting only
+    /// one of them is an error.
+    #[serde(default)]
+    pub font: Option<u16>,
+
+    /// The color (`TextColor`), stored as `RGB`.
+    #[serde(default)]
+    pub color: Option<Color>,
+
+    /// `XOffset`, in pixels.
+    ///
+    /// It is stored in twips as a 16-bit signed number, so it must be a
+    /// multiple of 0.05 between -1638.4 and 1638.35. Values that are not
+    /// representable are an error.
+    #[serde(default)]
+    pub x_offset: Option<f64>,
+
+    /// `YOffset`, in pixels.
+    ///
+    /// It is stored like `x_offset`.
+    #[serde(default)]
+    pub y_offset: Option<f64>,
+
+    /// `TextHeight`, in pixels.
+    ///
+    /// It is stored in twips as a 16-bit unsigned number, so it must be a
+    /// multiple of 0.05 between 0 and 3276.75. Values that are not
+    /// representable are an error.
+    ///
+    /// It shares its flag (`StyleFlagsHasFont`) with `font`, so setting only
+    /// one of them is an error.
+    #[serde(default)]
+    pub height: Option<f64>,
+
+    /// The glyphs (`GlyphEntries`).
+    ///
+    /// Their count (`GlyphCount`) is stored in a byte, so more than 255 glyphs
+    /// are an error.
+    #[serde(default)]
+    pub glyphs: Vec<GlyphEntry>,
+}
+
+/// A glyph (`GLYPHENTRY`), in a text record.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct GlyphEntry {
+    /// The index of the glyph in the font (`GlyphIndex`).
+    pub index: u32,
+
+    /// `GlyphAdvance`, in pixels.
+    ///
+    /// It is stored in twips, so it must be a multiple of 0.05. Values that
+    /// are not representable are an error.
+    pub advance: f64,
 }
 
 /// Information about a font, from a `DefineFontInfo` tag.
