@@ -9,7 +9,7 @@ use serde::de::{self, Visitor};
 use serde::{Deserialize, Deserializer};
 use std::borrow::Cow;
 use std::fmt;
-use swf::{SwfStr, TagCode};
+use swf::{Encoding, SwfStr, TagCode};
 
 /// A SWF file: its header and tags.
 ///
@@ -1218,10 +1218,10 @@ pub enum VideoCodec {
 /// The label of a frame, from a `FrameLabel` tag.
 ///
 /// ```ron
-/// // The label itself.
+/// // The label itself, as a string literal.
 /// FrameLabel("start"),
 ///
-/// // The same, written as a struct.
+/// // The same, written as a struct, which takes any string.
 /// FrameLabel(label: "start"),
 ///
 /// // A named anchor.
@@ -1329,17 +1329,80 @@ pub struct SymbolClassLink {
 
 /// A string stored in a SWF file, as bytes.
 ///
-/// A string literal is written as UTF-8, regardless of the SWF version:
+/// Strings are written as given, regardless of the SWF version.
 ///
 /// ```ron
+/// // UTF-8.
 /// name: "żółw",
+///
+/// // In an encoding, given by its label from the WHATWG Encoding Standard.
+/// name: Encoded(encoding: "shift_jis", string: "日本語"),
 /// ```
+///
+/// All characters of an encoded string must be in the encoding. Encodings
+/// that can't be encoded into (UTF-16 and replacement) can't be used. As in
+/// the standard, `"latin1"` and `"iso-8859-1"` are labels of Windows-1252.
 #[derive(Debug, Default, PartialEq)]
 pub struct SwfString(pub Vec<u8>);
 
+impl SwfString {
+    /// Encodes a string in the encoding with the given WHATWG label.
+    fn encode(label: &str, string: &str) -> Result<Vec<u8>, String> {
+        let encoding = Encoding::for_label(label.as_bytes())
+            .ok_or_else(|| format!("unknown encoding \"{label}\""))?;
+        // `encode` writes UTF-8 instead of the encodings that can't be
+        // encoded into.
+        if encoding.output_encoding() != encoding {
+            return Err(format!("strings can't be encoded as {}", encoding.name()));
+        }
+        let (bytes, _, had_errors) = encoding.encode(string);
+        if had_errors {
+            // `encode` doesn't say which character is not in the encoding.
+            let c = string
+                .chars()
+                .find(|c| encoding.encode(c.encode_utf8(&mut [0; 4])).2)
+                .expect("a character is not in the encoding");
+            return Err(format!(
+                "{c:?} (U+{:04X}) is not in {}",
+                c as u32,
+                encoding.name()
+            ));
+        }
+        Ok(bytes.into_owned())
+    }
+}
+
 impl<'de> Deserialize<'de> for SwfString {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        String::deserialize(deserializer).map(|string| Self(string.into_bytes()))
+        /// A string written as an enum variant, named like the outer type for
+        /// the errors.
+        #[derive(Deserialize)]
+        #[serde(deny_unknown_fields)]
+        enum SwfString {
+            Encoded { encoding: String, string: String },
+        }
+
+        // RON doesn't pass variant names to `deserialize_any`, and enums can't
+        // be strings, so the value is parsed again as either of them.
+        let raw = Box::<ron::value::RawValue>::deserialize(deserializer)?;
+        if let Ok(string) = raw.into_rust::<String>() {
+            return Ok(Self(string.into_bytes()));
+        }
+        if !raw
+            .trim()
+            .get_ron()
+            .starts_with(|c: char| c.is_ascii_alphabetic())
+        {
+            return Err(de::Error::custom("expected a string"));
+        }
+        // The position is in the value, so only the error itself is kept.
+        let string = raw
+            .into_rust::<SwfString>()
+            .map_err(|err| de::Error::custom(err.code))?;
+        let bytes = match string {
+            SwfString::Encoded { encoding, string } => Self::encode(&encoding, &string),
+        };
+        bytes.map(Self).map_err(de::Error::custom)
     }
 }
 
