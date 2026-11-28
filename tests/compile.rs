@@ -415,6 +415,13 @@ const STRUCTS: &[&str] = &[
     )"#,
     "DefineFont(id: 1, glyphs: []{})",
     "DefineFont(id: 1, glyphs: [(records: []{})])",
+    "DefineText(id: 1, bounds: (width: 0, height: 0){})",
+    "DefineText(id: 1, bounds: (width: 0, height: 0), records: [(glyphs: []{})])",
+    "DefineText(
+        id: 1,
+        bounds: (width: 0, height: 0),
+        records: [(glyphs: [(index: 0, advance: 0{})])],
+    )",
     "DefineFontInfo(font: 1{})",
     r#"DefineBitsJpeg2(id: 1, data: InlineBytes(""){})"#,
     r#"Protect(password: "a"{})"#,
@@ -2105,6 +2112,147 @@ fn define_font_errors() {
     assert_err!(
         glyph_err("StraightEdge(dx: 3276.8)"),
         "tag #1: glyphs: glyph #1: records: record #0: dx: 3276.8px is out of range"
+    );
+}
+
+#[test]
+fn define_text() {
+    assert_eq!(
+        compile_tags!(
+            "DefineText(
+                id: 0x1234,
+                bounds: (x: 1, y: -1, width: 1, height: 1),
+                matrix: (translate_x: 1),
+                records: [
+                    (
+                        font: 0x0102,
+                        color: Rgb(0x33, 0x66, 0x99),
+                        x_offset: 1,
+                        y_offset: -1,
+                        height: 2,
+                        glyphs: [(index: 1, advance: 1), (index: 2, advance: -1)],
+                    ),
+                    (),
+                    (x_offset: 0.05),
+                ],
+            )"
+        ),
+        [
+            0xE2, 0x02, // header: code 11, length 34
+            0x34, 0x12, // ID
+            0x39, 0x45, 0x1B, 0x00, 0x00, // bounds: 20, 40, -20, 0 twips in 7 bits
+            0x0C, 0xA0, 0x00, // matrix: translate 20, 0 twips in 6 bits
+            0x02, 0x06, // 2 bits of glyph indices, 6 bits of advances
+            0x8F, // flags: font, color, y offset, x offset
+            0x02, 0x01, // font ID
+            0x33, 0x66, 0x99, // color
+            0x14, 0x00, // x offset: 20 twips
+            0xEC, 0xFF, // y offset: -20 twips
+            0x28, 0x00, // height: 40 twips
+            0x02, // count of glyphs
+            0x54, 0xAC, // glyphs: 1 with 20 twips, 2 with -20 twips
+            0x80, 0x00, // a record without fields and glyphs
+            0x81, 0x01, 0x00, 0x00, // a record with an x offset of 1 twip
+            0x00, // the end of the records
+        ]
+    );
+    assert_eq!(
+        compile_tags!("DefineText(id: 1, bounds: (width: 0, height: 0))"),
+        [
+            0xC7, 0x02, // header: code 11, length 7
+            0x01, 0x00, // ID
+            0x00, // bounds: an empty rectangle
+            0x00, // matrix: identity
+            0x00, 0x00, // no bits of glyph indices and advances
+            0x00, // the end of the records
+        ]
+    );
+}
+
+#[test]
+fn define_text_max_values() {
+    let text = |glyphs: usize| {
+        format!(
+            "DefineText(id: 1, bounds: (width: 0, height: 0), records: [(
+                font: 1,
+                x_offset: 1638.35,
+                y_offset: -1638.4,
+                height: 3276.75,
+                glyphs: [{}],
+            )])",
+            "(index: 0, advance: 0),".repeat(glyphs)
+        )
+    };
+    assert_eq!(
+        compile_tags!(text(255)),
+        [
+            0xD1, 0x02, // header: code 11, length 17
+            0x01, 0x00, // ID
+            0x00, // bounds: an empty rectangle
+            0x00, // matrix: identity
+            0x00, 0x00, // no bits of glyph indices and advances
+            0x8B, // flags: font, y offset, x offset
+            0x01, 0x00, // font ID
+            0xFF, 0x7F, // x offset: 32767 twips
+            0x00, 0x80, // y offset: -32768 twips
+            0xFF, 0xFF, // height: 65535 twips
+            0xFF, // count of glyphs, which take no bits
+            0x00, // the end of the records
+        ]
+    );
+    assert_err!(
+        tag_err!(text(256)),
+        "tag #1: records: record #0: glyphs: too many glyphs: 256, at most 255"
+    );
+}
+
+#[test]
+fn define_text_errors() {
+    let record_err = |record: &str| {
+        tag_err!(format!(
+            "DefineText(id: 1, bounds: (width: 0, height: 0), records: [(), ({record})])"
+        ))
+    };
+    assert_err!(
+        record_err("font: 1"),
+        "tag #1: records: record #1: height: required when font is set"
+    );
+    assert_err!(
+        record_err("height: 1"),
+        "tag #1: records: record #1: font: required when height is set"
+    );
+    assert_err!(
+        record_err("color: Rgba(0, 0, 0, 0)"),
+        "tag #1: records: record #1: color: the color has alpha, but is stored as RGB"
+    );
+    assert_err!(
+        record_err("x_offset: 1638.4"),
+        "tag #1: records: record #1: x_offset: 1638.4px is out of range"
+    );
+    assert_err!(
+        record_err("y_offset: -1638.45"),
+        "tag #1: records: record #1: y_offset: -1638.45px is out of range"
+    );
+    assert_err!(
+        record_err("font: 1, height: 3276.8"),
+        "tag #1: records: record #1: height: 3276.8px is out of range"
+    );
+    assert_err!(
+        record_err("font: 1, height: -0.05"),
+        "tag #1: records: record #1: height: -0.05px is out of range"
+    );
+    assert_err!(
+        record_err("glyphs: [(index: 0, advance: 0), (index: 0, advance: 0.01)]"),
+        "tag #1: records: record #1: glyphs: glyph #1: advance: 0.01px is not a whole number \
+         of twips"
+    );
+    assert_err!(
+        tag_err!("DefineText(id: 1, bounds: (width: 0.01, height: 0))"),
+        "tag #1: bounds: width: 0.01px is not a whole number of twips"
+    );
+    assert_err!(
+        tag_err!("DefineText(id: 1, bounds: (width: 0, height: 0), matrix: (scale_x: 16384))"),
+        "tag #1: matrix: scale_x: 16384 is out of range"
     );
 }
 
