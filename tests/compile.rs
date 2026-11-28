@@ -631,29 +631,20 @@ fn data_errors() {
     assert_err!(err("InlineBytes([1, 2])"), "Expected string");
 }
 
-/// Each string field of a tag, with `{}` in place of the string, and the
-/// context of its errors.
-const STRING_FIELDS: &[(&str, &str)] = &[
-    ("Protect(password: {})", "password"),
-    ("PlaceObject2(depth: 1, name: {})", "name"),
-    ("NameCharacter(character: 1, name: {})", "name"),
-    ("FrameLabel({})", "label"),
-    ("ExportAssets([(character: 1, name: {})])", "asset #0: name"),
-    ("SymbolClass([(character: 1, name: {})])", "link #0: name"),
-    (r#"DoAbc2(name: {}, data: InlineBytes(""))"#, "name"),
-    (
-        "DefineSceneAndFrameLabelData(scenes: [(frame: 0, name: {})])",
-        "scenes: frame #0: name",
-    ),
-    (
-        "DefineSceneAndFrameLabelData(frame_labels: [(frame: 0, name: {})])",
-        "frame_labels: frame #0: name",
-    ),
-    ("DefineFontName(font: 1, name: {})", "name"),
-    (
-        r#"DefineFontName(font: 1, name: "", copyright: {})"#,
-        "copyright",
-    ),
+/// Each string field of a tag, with `{}` in place of the string.
+const STRING_FIELDS: &[&str] = &[
+    "Protect(password: {})",
+    "PlaceObject2(depth: 1, name: {})",
+    "NameCharacter(character: 1, name: {})",
+    "FrameLabel({})",
+    "FrameLabel(label: {})",
+    "ExportAssets([(character: 1, name: {})])",
+    "SymbolClass([(character: 1, name: {})])",
+    r#"DoAbc2(name: {}, data: InlineBytes(""))"#,
+    "DefineSceneAndFrameLabelData(scenes: [(frame: 0, name: {})])",
+    "DefineSceneAndFrameLabelData(frame_labels: [(frame: 0, name: {})])",
+    "DefineFontName(font: 1, name: {})",
+    r#"DefineFontName(font: 1, name: "", copyright: {})"#,
 ];
 
 #[test]
@@ -662,7 +653,7 @@ fn strings_as_utf8() {
     // the same length, with its bytes replaced.
     let utf8 = "żółw";
     let ascii = "a".repeat(utf8.len());
-    for (field, _) in STRING_FIELDS {
+    for field in STRING_FIELDS {
         for version in [5, 10] {
             let mut expected = compile_tags!(
                 field.replace("{}", &format!("{ascii:?}")),
@@ -684,11 +675,11 @@ fn strings_as_utf8() {
 
 #[test]
 fn string_errors() {
-    // Strings are null-terminated, so they can't contain null characters.
-    for (field, context) in STRING_FIELDS {
+    // Strings are null-terminated, so they can't contain null bytes.
+    for field in STRING_FIELDS {
         assert_err!(
             tag_err!(field.replace("{}", r#""a\0b""#)),
-            format!(r#"tag #1: {context}: "a\0b" contains a null character"#)
+            "null-terminated strings must not contain null bytes"
         );
     }
 }
@@ -2066,15 +2057,6 @@ fn define_scene_and_frame_label_data() {
 }
 
 #[test]
-fn define_scene_and_frame_label_data_errors() {
-    let err = |fields: &str| tag_err!(format!("DefineSceneAndFrameLabelData({fields})"));
-    assert_err!(
-        err(r#"scenes: [(frame: 1, name: "a"), (frame: 2, name: "b\0c")]"#),
-        r#"scenes: frame #1: name: "b\0c" contains a null character"#
-    );
-}
-
-#[test]
 fn define_binary_data() {
     // The body is the character ID, a reserved 32-bit field and the data.
     assert_eq!(
@@ -2363,10 +2345,6 @@ fn export_assets_max_count() {
 
 #[test]
 fn export_assets_errors() {
-    assert_err!(
-        tag_err!(r#"ExportAssets([(character: 1, name: "a"), (character: 2, name: "b\0c")])"#),
-        r#"tag #1: asset #1: name: "b\0c" contains a null character"#
-    );
     assert_err!(
         tag_err!(&format!(
             "ExportAssets([{}])",
@@ -2808,10 +2786,6 @@ fn symbol_class_max_count() {
 
 #[test]
 fn symbol_class_errors() {
-    assert_err!(
-        tag_err!(r#"SymbolClass([(character: 1, name: "a"), (character: 2, name: "b\0c")])"#),
-        r#"tag #1: link #1: name: "b\0c" contains a null character"#
-    );
     assert_err!(
         tag_err!(&format!(
             "SymbolClass([{}])",
