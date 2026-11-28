@@ -1,9 +1,9 @@
-//! Converts the `DefineFont` tag for the swf crate.
+//! Converts the `DefineFont` and `DefineFontInfo` tags for the swf crate.
 
 use super::shape::convert_shape_record;
-use crate::source::Shape;
+use crate::source::{DefineFontInfo, Shape};
 use anyhow::{Context, Result, bail};
-use swf::FontV1;
+use swf::{FontInfo, FontInfoFlag, FontV1, SwfStr};
 
 /// Converts a `DefineFont` tag into an `swf::FontV1`.
 pub(super) fn convert_define_font(id: u16, glyphs: &[Shape], swf_version: u8) -> Result<FontV1> {
@@ -55,4 +55,50 @@ fn check_offsets(font: &FontV1, swf_version: u8) -> Result<()> {
         offset += length - 4;
     }
     Ok(())
+}
+
+/// Converts a `DefineFontInfo` tag into an `swf::FontInfo`.
+pub(super) fn convert_define_font_info(
+    info: &DefineFontInfo,
+    swf_version: u8,
+) -> Result<FontInfo<'_>> {
+    // TODO Maybe add support to the swf crate? It silently truncates the
+    // length of the name.
+    if u8::try_from(info.name.0.len()).is_err() {
+        bail!("name: too long: {} bytes, at most 255", info.name.0.len());
+    }
+
+    // TODO Maybe add support to the swf crate? It always stores codes in 16
+    // bits from SWF 6, setting `FontFlagsWideCodes`, and silently truncates
+    // codes stored in 8 bits.
+    if !info.wide_codes && swf_version >= 6 {
+        bail!("wide_codes: codes can't be stored in 8 bits from SWF 6");
+    }
+    let codes = info
+        .codes
+        .iter()
+        .enumerate()
+        .map(|(i, &code)| {
+            if !info.wide_codes && code > 0xFF {
+                bail!("codes: code #{i}: {code} does not fit in 8 bits");
+            }
+            Ok(code)
+        })
+        .collect::<Result<Vec<_>>>()?;
+
+    // TODO Add `FontFlagsANSI` and `FontFlagsShiftJIS`. The swf crate has their
+    // bits the other way around than SWF19, and it's unknown which is right.
+    let mut flags = FontInfoFlag::empty();
+    flags.set(FontInfoFlag::IS_SMALL_TEXT, info.small_text);
+    flags.set(FontInfoFlag::IS_ITALIC, info.italic);
+    flags.set(FontInfoFlag::IS_BOLD, info.bold);
+    flags.set(FontInfoFlag::HAS_WIDE_CODES, info.wide_codes);
+    Ok(FontInfo {
+        id: info.font,
+        version: 1,
+        name: SwfStr::from_bytes(&info.name.0),
+        flags,
+        language: swf::Language::Unknown,
+        code_table: codes,
+    })
 }

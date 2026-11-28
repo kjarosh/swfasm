@@ -178,6 +178,10 @@ pub enum Tag {
     /// The data is AVM1 bytecode.
     DoAction(Data),
 
+    /// Gives a font character its name, flags and the codes of its glyphs
+    /// (code 13).
+    DefineFontInfo(DefineFontInfo),
+
     /// Defines a character with a JPEG image that carries its own encoding
     /// tables (code 21).
     DefineBitsJpeg2 {
@@ -1144,6 +1148,58 @@ pub enum ButtonState {
 
     /// `ButtonStateHitTest`.
     HitTest = 1 << 3,
+}
+
+/// Information about a font, from a `DefineFontInfo` tag.
+///
+/// `FontFlagsANSI` and `FontFlagsShiftJIS` are written as 0.
+///
+/// ```ron
+/// DefineFontInfo(font: 1, name: "_sans", bold: true, codes: [65, 66])
+/// ```
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DefineFontInfo {
+    /// The character ID of the font.
+    pub font: u16,
+
+    /// The name of the font (`FontName`).
+    ///
+    /// Its length is stored in a byte, so names longer than 255 bytes are an
+    /// error.
+    ///
+    /// Defaults to an empty name.
+    #[serde(default)]
+    pub name: SwfString,
+
+    /// `FontFlagsSmallText`.
+    #[serde(default)]
+    pub small_text: bool,
+
+    /// `FontFlagsItalic`.
+    #[serde(default)]
+    pub italic: bool,
+
+    /// `FontFlagsBold`.
+    #[serde(default)]
+    pub bold: bool,
+
+    /// Whether codes are stored in 16 bits instead of 8
+    /// (`FontFlagsWideCodes`).
+    ///
+    /// The swf crate always stores them in 16 bits from SWF 6, so setting it
+    /// to false there is an error. In 8 bits, codes larger than 255 are an
+    /// error.
+    ///
+    /// Defaults to true.
+    #[serde(default = "default_true")]
+    pub wide_codes: bool,
+
+    /// The codes of the glyphs (`CodeTable`).
+    ///
+    /// Their count is not stored: the table takes the rest of the tag.
+    #[serde(default)]
+    pub codes: Vec<u16>,
 }
 
 /// A video stream, from a `DefineVideoStream` tag.

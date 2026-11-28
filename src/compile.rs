@@ -345,6 +345,9 @@ fn write_tag(tag: &Tag, swf_version: u8, compiler: &Compiler, output: &mut Vec<u
             data = read_data(action_data, swf_version, compiler)?;
             swf::Tag::DoAction(&data)
         }
+        Tag::DefineFontInfo(info) => {
+            swf::Tag::DefineFontInfo(Box::new(font::convert_define_font_info(info, swf_version)?))
+        }
         Tag::DefineBitsJpeg2 { id, data: jpeg } => {
             data = read_data(jpeg, swf_version, compiler)?;
             swf::Tag::DefineBitsJpeg2 {

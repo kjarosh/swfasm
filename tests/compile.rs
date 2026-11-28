@@ -415,6 +415,7 @@ const STRUCTS: &[&str] = &[
     )"#,
     "DefineFont(id: 1, glyphs: []{})",
     "DefineFont(id: 1, glyphs: [(records: []{})])",
+    "DefineFontInfo(font: 1{})",
     r#"DefineBitsJpeg2(id: 1, data: InlineBytes(""){})"#,
     r#"Protect(password: "a"{})"#,
     "PlaceObject2(depth: 1{})",
@@ -2104,6 +2105,89 @@ fn define_font_errors() {
     assert_err!(
         glyph_err("StraightEdge(dx: 3276.8)"),
         "tag #1: glyphs: glyph #1: records: record #0: dx: 3276.8px is out of range"
+    );
+}
+
+#[test]
+fn define_font_info() {
+    assert_eq!(
+        compile_tags!(
+            r#"DefineFontInfo(
+                font: 0x1234,
+                name: "ab",
+                small_text: true,
+                italic: true,
+                bold: true,
+                codes: [0x41, 0x2000],
+            )"#
+        ),
+        [
+            0x4A, 0x03, // header: code 13, length 10
+            0x34, 0x12, // font ID
+            0x02, 0x61, 0x62, // name
+            0x27, // flags: small text, italic, bold, wide codes
+            0x41, 0x00, 0x00, 0x20, // codes
+        ]
+    );
+    // Codes in 8 bits, before SWF 6.
+    assert_eq!(
+        compile_tags!(
+            "DefineFontInfo(font: 1, wide_codes: false, codes: [0x41, 0xFF])",
+            version: 5
+        ),
+        [
+            0x46, 0x03, // header: code 13, length 6
+            0x01, 0x00, // font ID
+            0x00, // name
+            0x00, // flags
+            0x41, 0xFF, // codes
+        ]
+    );
+    assert_eq!(
+        compile_tags!("DefineFontInfo(font: 1)"),
+        [0x44, 0x03, 0x01, 0x00, 0x00, 0x01]
+    );
+    // The name is not null-terminated, so it can contain null bytes.
+    assert_eq!(
+        compile_tags!(r#"DefineFontInfo(font: 1, name: Bytes("00 ff"))"#),
+        [0x46, 0x03, 0x01, 0x00, 0x02, 0x00, 0xFF, 0x01]
+    );
+}
+
+#[test]
+fn define_font_info_max_name() {
+    let mut expected = vec![0x7F, 0x03, 0x03, 0x01, 0x00, 0x00]; // long header
+    expected.extend([0x01, 0x00, 0xFF]); // font ID, length of the name
+    expected.extend([b'a'; 255]);
+    expected.push(0x01); // flags: wide codes
+    assert_eq!(
+        compile_tags!(format!(
+            r#"DefineFontInfo(font: 1, name: "{}")"#,
+            "a".repeat(255)
+        )),
+        expected
+    );
+    assert_err!(
+        tag_err!(format!(
+            r#"DefineFontInfo(font: 1, name: "{}")"#,
+            "a".repeat(256)
+        )),
+        "tag #1: name: too long: 256 bytes, at most 255"
+    );
+}
+
+#[test]
+fn define_font_info_code_errors() {
+    assert_err!(
+        tag_err!("DefineFontInfo(font: 1, wide_codes: false)", version: 6),
+        "tag #1: wide_codes: codes can't be stored in 8 bits from SWF 6"
+    );
+    assert_err!(
+        tag_err!(
+            "DefineFontInfo(font: 1, wide_codes: false, codes: [0, 0x100])",
+            version: 5
+        ),
+        "tag #1: codes: code #1: 256 does not fit in 8 bits"
     );
 }
 
