@@ -2248,8 +2248,38 @@ fn encoded_string_errors() {
     );
     assert_err!(
         err(r#"Utf8("a")"#),
-        "Unexpected variant named `Utf8` in enum `SwfString`, expected `Encoded` instead"
+        "Unexpected variant named `Utf8` in enum `SwfString`, expected either `Encoded` or \
+         `Bytes` instead"
     );
+}
+
+#[test]
+fn string_bytes() {
+    let name = |string: &str| compile_tags!(format!("NameCharacter(character: 1, name: {string})"));
+    assert_eq!(name(r#"Bytes("")"#), name_character_tag(b""));
+    // Invalid in UTF-8 and Shift-JIS.
+    assert_eq!(
+        name(r#"Bytes("82 ff c5")"#),
+        name_character_tag(b"\x82\xFF\xC5")
+    );
+    assert_eq!(
+        name(r#"Bytes(["61", "e9 ff"])"#),
+        name_character_tag(b"a\xE9\xFF")
+    );
+}
+
+#[test]
+fn string_bytes_errors() {
+    let err = |string: &str| tag_err!(format!("NameCharacter(character: 1, name: {string})"));
+    assert_err!(
+        err(r#"Bytes("61 00 62")"#),
+        "null-terminated strings must not contain null bytes"
+    );
+    assert_err!(
+        err(r#"Bytes("6")"#),
+        r#"hex string "6" has an odd number of digits"#
+    );
+    assert_err!(err(r#"Bytes("0g")"#), "invalid hex digit 'g'");
 }
 
 #[test]

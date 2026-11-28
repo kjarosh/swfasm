@@ -84,11 +84,13 @@ given.
 Strings, like instance names, are written as UTF-8. Other encodings can be
 used too, given by their
 [WHATWG labels](https://encoding.spec.whatwg.org/#names-and-labels), regardless
-of the SWF version:
+of the SWF version, and `Bytes` writes bytes that don't have to be valid in any
+encoding, like inline bytes:
 
 ```ron
 PlaceObject2(depth: 1, name: "żółw"),
 PlaceObject2(depth: 2, name: Encoded(encoding: "shift_jis", string: "日本語")),
+PlaceObject2(depth: 3, name: Bytes("82 a0 ff")),
 ```
 
 Null-terminated strings must not contain null bytes.

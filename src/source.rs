@@ -1337,11 +1337,16 @@ pub struct SymbolClassLink {
 ///
 /// // In an encoding, given by its label from the WHATWG Encoding Standard.
 /// name: Encoded(encoding: "shift_jis", string: "日本語"),
+///
+/// // Bytes, which don't have to be valid in any encoding.
+/// name: Bytes("82 a0 ff"),
 /// ```
 ///
 /// All characters of an encoded string must be in the encoding. Encodings
 /// that can't be encoded into (UTF-16 and replacement) can't be used. As in
 /// the standard, `"latin1"` and `"iso-8859-1"` are labels of Windows-1252.
+///
+/// The bytes are written like [`Bytes`].
 #[derive(Debug, Default, PartialEq)]
 pub struct SwfString(pub Vec<u8>);
 
@@ -1380,6 +1385,7 @@ impl<'de> Deserialize<'de> for SwfString {
         #[serde(deny_unknown_fields)]
         enum SwfString {
             Encoded { encoding: String, string: String },
+            Bytes(Bytes),
         }
 
         // RON doesn't pass variant names to `deserialize_any`, and enums can't
@@ -1401,6 +1407,7 @@ impl<'de> Deserialize<'de> for SwfString {
             .map_err(|err| de::Error::custom(err.code))?;
         let bytes = match string {
             SwfString::Encoded { encoding, string } => Self::encode(&encoding, &string),
+            SwfString::Bytes(bytes) => Ok(bytes.0),
         };
         bytes.map(Self).map_err(de::Error::custom)
     }
