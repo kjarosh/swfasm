@@ -3,7 +3,7 @@
 //! The values are checked here, so that errors point to the invalid field.
 
 use super::matrix::convert_matrix;
-use super::{Compiler, check_sbits, fixed8, null_terminated_str, read_data};
+use super::{Compiler, check_sbits, fixed8, read_data};
 use crate::source::{ClipAction, ClipEvent, ColorTransform, Tag};
 use anyhow::{Context, Result, bail};
 use std::borrow::Cow;
@@ -107,11 +107,7 @@ pub(super) fn convert<'a>(
                 .transpose()
                 .context("color_transform")?,
             ratio: *ratio,
-            name: name
-                .as_deref()
-                .map(null_terminated_str)
-                .transpose()
-                .context("name")?,
+            name: name.as_ref().map(|s| s.as_swf_str()),
             clip_depth: *clip_depth,
             class_name: None,
             filters: None,

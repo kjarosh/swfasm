@@ -9,7 +9,7 @@ use serde::de::{self, Visitor};
 use serde::{Deserialize, Deserializer};
 use std::borrow::Cow;
 use std::fmt;
-use swf::TagCode;
+use swf::{SwfStr, TagCode};
 
 /// A SWF file: its header and tags.
 ///
@@ -160,12 +160,11 @@ pub enum Tag {
 
     /// Marks the SWF as protected (code 24).
     Protect {
-        /// The password, written as UTF-8 after two zero bytes.
+        /// The password, written after two zero bytes.
         ///
-        /// It must not contain null characters. Without it, the tag has an
-        /// empty body.
+        /// Without it, the tag has an empty body.
         #[serde(default)]
-        password: Option<String>,
+        password: Option<NullTerminatedSwfString>,
     },
 
     /// Places a character on the display list, or modifies one placed earlier
@@ -198,11 +197,9 @@ pub enum Tag {
         #[serde(default)]
         ratio: Option<u16>,
 
-        /// The instance name, written as UTF-8.
-        ///
-        /// It must not contain null characters.
+        /// The instance name.
         #[serde(default)]
-        name: Option<String>,
+        name: Option<NullTerminatedSwfString>,
 
         /// Makes the character a clipping mask for the characters up to this
         /// depth.
@@ -252,10 +249,8 @@ pub enum Tag {
         /// The ID of the character to name.
         character: u16,
 
-        /// The name, written as UTF-8.
-        ///
-        /// It must not contain null characters.
-        name: String,
+        /// The name.
+        name: NullTerminatedSwfString,
     },
 
     /// Describes the tool that wrote the SWF (code 41).
@@ -438,11 +433,11 @@ pub enum Tag {
         #[serde(default)]
         lazy_initialize: bool,
 
-        /// The name, written as UTF-8.
+        /// The name.
         ///
-        /// It must not contain null characters. Defaults to an empty name.
+        /// Defaults to an empty name.
         #[serde(default)]
-        name: String,
+        name: NullTerminatedSwfString,
 
         /// The ABC file.
         data: Data,
@@ -477,16 +472,14 @@ pub enum Tag {
         /// The character ID of the font.
         font: u16,
 
-        /// The name of the font, written as UTF-8.
-        ///
-        /// It must not contain null characters.
-        name: String,
+        /// The name of the font.
+        name: NullTerminatedSwfString,
 
-        /// The copyright notice, written as UTF-8.
+        /// The copyright notice.
         ///
-        /// It must not contain null characters. Defaults to an empty notice.
+        /// Defaults to an empty notice.
         #[serde(default)]
-        copyright: String,
+        copyright: NullTerminatedSwfString,
     },
 
     /// A tag with an arbitrary code and body.
@@ -1236,10 +1229,8 @@ pub enum VideoCodec {
 /// ```
 #[derive(Debug, PartialEq)]
 pub struct FrameLabel {
-    /// The label, written as UTF-8.
-    ///
-    /// It must not contain null characters.
-    pub label: String,
+    /// The label.
+    pub label: NullTerminatedSwfString,
 
     /// Whether the label is a named anchor.
     ///
@@ -1263,7 +1254,7 @@ impl<'de> Deserialize<'de> for FrameLabel {
 
             fn visit_str<E: de::Error>(self, label: &str) -> Result<FrameLabel, E> {
                 Ok(FrameLabel {
-                    label: label.to_owned(),
+                    label: NullTerminatedSwfString::new(SwfString(label.as_bytes().to_vec()))?,
                     anchor: false,
                 })
             }
@@ -1272,7 +1263,7 @@ impl<'de> Deserialize<'de> for FrameLabel {
                 #[derive(Deserialize)]
                 #[serde(deny_unknown_fields)]
                 struct Fields {
-                    label: String,
+                    label: NullTerminatedSwfString,
                     #[serde(default)]
                     anchor: bool,
                 }
@@ -1296,10 +1287,8 @@ pub struct ExportedAsset {
     /// The ID of the character to export.
     pub character: u16,
 
-    /// The name to export the character under, written as UTF-8.
-    ///
-    /// It must not contain null characters.
-    pub name: String,
+    /// The name to export the character under.
+    pub name: NullTerminatedSwfString,
 }
 
 /// How the glyphs should be fit to the pixel grid.
@@ -1323,10 +1312,8 @@ pub struct NamedFrame {
     /// The number of the frame, counted from 0.
     pub frame: u32,
 
-    /// The name, written as UTF-8.
-    ///
-    /// It must not contain null characters.
-    pub name: String,
+    /// The name.
+    pub name: NullTerminatedSwfString,
 }
 
 /// A character with the name of a class, in `SymbolClass`.
@@ -1336,10 +1323,53 @@ pub struct SymbolClassLink {
     /// The ID of the character.
     pub character: u16,
 
-    /// The name of the class, written as UTF-8.
-    ///
-    /// It must not contain null characters.
-    pub name: String,
+    /// The name of the class.
+    pub name: NullTerminatedSwfString,
+}
+
+/// A string stored in a SWF file, as bytes.
+///
+/// A string literal is written as UTF-8, regardless of the SWF version:
+///
+/// ```ron
+/// name: "żółw",
+/// ```
+#[derive(Debug, Default, PartialEq)]
+pub struct SwfString(pub Vec<u8>);
+
+impl<'de> Deserialize<'de> for SwfString {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        String::deserialize(deserializer).map(|string| Self(string.into_bytes()))
+    }
+}
+
+/// A null-terminated string (`STRING`), written as a [`SwfString`].
+///
+/// It must not contain null bytes, as the first one would end it early.
+#[derive(Debug, Default, PartialEq)]
+pub struct NullTerminatedSwfString(SwfString);
+
+impl NullTerminatedSwfString {
+    /// Wraps a string, failing if it contains a null byte.
+    fn new<E: de::Error>(string: SwfString) -> Result<Self, E> {
+        if string.0.contains(&0) {
+            return Err(E::custom(
+                "null-terminated strings must not contain null bytes",
+            ));
+        }
+        Ok(Self(string))
+    }
+
+    /// Returns the string as a `SwfStr`, without the null terminator.
+    pub fn as_swf_str(&self) -> &SwfStr {
+        SwfStr::from_bytes(&self.0.0)
+    }
+}
+
+impl<'de> Deserialize<'de> for NullTerminatedSwfString {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        Self::new(SwfString::deserialize(deserializer)?)
+    }
 }
 
 /// Binary data.

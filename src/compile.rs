@@ -176,15 +176,6 @@ fn fixed16(value: f64) -> Result<Fixed16> {
     Ok(fixed)
 }
 
-/// Converts a string to a null-terminated `SwfStr`, failing if it contains a
-/// null character.
-fn null_terminated_str(string: &str) -> Result<&SwfStr> {
-    if string.contains('\0') {
-        bail!("{string:?} contains a null character");
-    }
-    Ok(SwfStr::from_utf8_str(string))
-}
-
 /// Converts bytes to a null-terminated `SwfStr`, failing if they contain a null
 /// byte.
 fn null_terminated_bytes(bytes: &[u8]) -> Result<&SwfStr> {
@@ -226,16 +217,12 @@ fn check_sbits(raw: i32, num_bits: u32, value: impl Display) -> Result<()> {
 }
 
 /// Converts named frames for the swf crate.
-fn frame_label_data(frames: &[NamedFrame]) -> Result<Vec<FrameLabelData<'_>>> {
+fn frame_label_data(frames: &[NamedFrame]) -> Vec<FrameLabelData<'_>> {
     frames
         .iter()
-        .enumerate()
-        .map(|(i, frame)| {
-            Ok(FrameLabelData {
-                frame_num: frame.frame,
-                label: null_terminated_str(&frame.name)
-                    .with_context(|| format!("frame #{i}: name"))?,
-            })
+        .map(|frame| FrameLabelData {
+            frame_num: frame.frame,
+            label: frame.name.as_swf_str(),
         })
         .collect()
 }
@@ -361,13 +348,7 @@ fn write_tag(tag: &Tag, swf_version: u8, compiler: &Compiler, output: &mut Vec<u
                 jpeg_data: &data,
             }
         }
-        Tag::Protect { password } => swf::Tag::Protect(
-            password
-                .as_deref()
-                .map(null_terminated_str)
-                .transpose()
-                .context("password")?,
-        ),
+        Tag::Protect { password } => swf::Tag::Protect(password.as_ref().map(|s| s.as_swf_str())),
         Tag::RemoveObject2 { depth } => swf::Tag::RemoveObject(RemoveObject {
             depth: *depth,
             character_id: None,
@@ -398,7 +379,7 @@ fn write_tag(tag: &Tag, swf_version: u8, compiler: &Compiler, output: &mut Vec<u
         }
         Tag::NameCharacter { character, name } => swf::Tag::NameCharacter(NameCharacter {
             id: *character,
-            name: null_terminated_str(name).context("name")?,
+            name: name.as_swf_str(),
         }),
         Tag::ProductInfo {
             product_id,
@@ -422,7 +403,7 @@ fn write_tag(tag: &Tag, swf_version: u8, compiler: &Compiler, output: &mut Vec<u
                 bail!("anchor: named anchors are not supported before SWF 6");
             }
             swf::Tag::FrameLabel(FrameLabel {
-                label: null_terminated_str(&frame_label.label).context("label")?,
+                label: frame_label.label.as_swf_str(),
                 is_anchor: frame_label.anchor,
             })
         }
@@ -434,15 +415,11 @@ fn write_tag(tag: &Tag, swf_version: u8, compiler: &Compiler, output: &mut Vec<u
             }
             let assets = assets
                 .iter()
-                .enumerate()
-                .map(|(i, asset)| {
-                    Ok(ExportedAsset {
-                        id: asset.character,
-                        name: null_terminated_str(&asset.name)
-                            .with_context(|| format!("asset #{i}: name"))?,
-                    })
+                .map(|asset| ExportedAsset {
+                    id: asset.character,
+                    name: asset.name.as_swf_str(),
                 })
-                .collect::<Result<_>>()?;
+                .collect();
             swf::Tag::ExportAssets(assets)
         }
         Tag::DoInitAction { sprite, actions } => {
@@ -505,15 +482,11 @@ fn write_tag(tag: &Tag, swf_version: u8, compiler: &Compiler, output: &mut Vec<u
             }
             let links = links
                 .iter()
-                .enumerate()
-                .map(|(i, link)| {
-                    Ok(SymbolClassLink {
-                        id: link.character,
-                        class_name: null_terminated_str(&link.name)
-                            .with_context(|| format!("link #{i}: name"))?,
-                    })
+                .map(|link| SymbolClassLink {
+                    id: link.character,
+                    class_name: link.name.as_swf_str(),
                 })
-                .collect::<Result<_>>()?;
+                .collect();
             swf::Tag::SymbolClass(links)
         }
         Tag::DefineScalingGrid {
@@ -530,11 +503,10 @@ fn write_tag(tag: &Tag, swf_version: u8, compiler: &Compiler, output: &mut Vec<u
         } => {
             let mut flags = DoAbc2Flag::empty();
             flags.set(DoAbc2Flag::LAZY_INITIALIZE, *lazy_initialize);
-            let name = null_terminated_str(name).context("name")?;
             data = read_data(abc, swf_version, compiler)?;
             swf::Tag::DoAbc2(DoAbc2 {
                 flags,
-                name,
+                name: name.as_swf_str(),
                 data: &data,
             })
         }
@@ -542,8 +514,8 @@ fn write_tag(tag: &Tag, swf_version: u8, compiler: &Compiler, output: &mut Vec<u
             scenes,
             frame_labels,
         } => swf::Tag::DefineSceneAndFrameLabelData(DefineSceneAndFrameLabelData {
-            scenes: frame_label_data(scenes).context("scenes")?,
-            frame_labels: frame_label_data(frame_labels).context("frame_labels")?,
+            scenes: frame_label_data(scenes),
+            frame_labels: frame_label_data(frame_labels),
         }),
         Tag::DefineBinaryData {
             id,
@@ -561,8 +533,8 @@ fn write_tag(tag: &Tag, swf_version: u8, compiler: &Compiler, output: &mut Vec<u
             copyright,
         } => swf::Tag::DefineFontName {
             id: *font,
-            name: null_terminated_str(name).context("name")?,
-            copyright_info: null_terminated_str(copyright).context("copyright")?,
+            name: name.as_swf_str(),
+            copyright_info: copyright.as_swf_str(),
         },
         Tag::Raw {
             code,
