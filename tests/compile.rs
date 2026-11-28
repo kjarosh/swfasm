@@ -521,7 +521,7 @@ fn ron_errors() {
     );
     assert_eq!(
         err("NameCharacter(character: 1, name: 1)"),
-        "1:58-1:59: Expected string"
+        "1:60: expected a string"
     );
     assert_eq!(err(r#"DoAction("00")"#), "1:34: Expected identifier");
     assert_eq!(
@@ -2160,6 +2160,95 @@ fn name_character() {
     assert_eq!(
         compile_tags!(r#"NameCharacter(character: 0xFFFF, name: "")"#),
         [0x03, 0x0A, 0xFF, 0xFF, 0x00]
+    );
+}
+
+/// Returns a `NameCharacter` tag for character 1, with the given name without
+/// its null terminator.
+fn name_character_tag(name: &[u8]) -> Vec<u8> {
+    let len = u8::try_from(name.len() + 3).unwrap();
+    assert!(len < 0x3F, "the tag must have the short header");
+    [&[len, 0x0A, 0x01, 0x00], name, &[0x00]].concat()
+}
+
+#[test]
+fn encoded_strings() {
+    let name = |string: &str| compile_tags!(format!("NameCharacter(character: 1, name: {string})"));
+    assert_eq!(
+        name(r#"Encoded(encoding: "shift_jis", string: "")"#),
+        name_character_tag(b"")
+    );
+    assert_eq!(
+        name(r#"Encoded(encoding: "shift_jis", string: "a\\日本語ｱ")"#),
+        name_character_tag(b"a\\\x93\xFA\x96\x7B\x8C\xEA\xB1")
+    );
+    assert_eq!(
+        name(r#"Encoded(encoding: "windows-1252", string: "café €")"#),
+        name_character_tag(b"caf\xE9 \x80")
+    );
+    // Latin-1 is Windows-1252.
+    assert_eq!(
+        name(r#"Encoded(encoding: "latin1", string: "café €")"#),
+        name_character_tag(b"caf\xE9 \x80")
+    );
+    // Labels are case-insensitive.
+    assert_eq!(
+        name(r#"Encoded(encoding: "GBK", string: "中文")"#),
+        name_character_tag(b"\xD6\xD0\xCE\xC4")
+    );
+    assert_eq!(
+        name(r#"Encoded(encoding: "utf-8", string: "ż")"#),
+        name_character_tag(b"\xC5\xBC")
+    );
+    // Strings are written as given, regardless of the SWF version.
+    assert_eq!(
+        compile_tags!(
+            r#"NameCharacter(character: 1, name: Encoded(encoding: "gbk", string: "中文"))"#,
+            version: 5
+        ),
+        name_character_tag(b"\xD6\xD0\xCE\xC4")
+    );
+}
+
+#[test]
+fn encoded_string_errors() {
+    let err = |string: &str| tag_err!(format!("NameCharacter(character: 1, name: {string})"));
+    assert_err!(
+        err(r#"Encoded(encoding: "shift_jis", string: "日ż")"#),
+        "'ż' (U+017C) is not in Shift_JIS"
+    );
+    assert_err!(
+        err(r#"Encoded(encoding: "windows-1252", string: "\u{1F30F}")"#),
+        "'🌏' (U+1F30F) is not in windows-1252"
+    );
+    assert_err!(
+        err(r#"Encoded(encoding: "utf-7", string: "a")"#),
+        r#"unknown encoding "utf-7""#
+    );
+    assert_err!(
+        err(r#"Encoded(encoding: "utf-16le", string: "a")"#),
+        "strings can't be encoded as UTF-16LE"
+    );
+    // An encoding that only decodes, into U+FFFD.
+    assert_err!(
+        err(r#"Encoded(encoding: "iso-2022-kr", string: "a")"#),
+        "strings can't be encoded as replacement"
+    );
+    assert_err!(
+        err(r#"Encoded(encoding: "shift_jis", string: "a\0")"#),
+        "null-terminated strings must not contain null bytes"
+    );
+    assert_err!(
+        err(r#"Encoded(encoding: "gbk")"#),
+        "Unexpected missing field named `string` in `Encoded`"
+    );
+    assert_err!(
+        err(r#"Encoded(encoding: "gbk", string: "a", zzz: 1)"#),
+        "Unexpected field named `zzz` in `Encoded`"
+    );
+    assert_err!(
+        err(r#"Utf8("a")"#),
+        "Unexpected variant named `Utf8` in enum `SwfString`, expected `Encoded` instead"
     );
 }
 

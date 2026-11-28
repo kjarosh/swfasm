@@ -79,6 +79,20 @@ playerglobal that scripts are compiled against are given to the compiler, the
 which the command line tool uses unless `--asc-jar` or `--playerglobal` is
 given.
 
+### Strings
+
+Strings, like instance names, are written as UTF-8. Other encodings can be
+used too, given by their
+[WHATWG labels](https://encoding.spec.whatwg.org/#names-and-labels), regardless
+of the SWF version:
+
+```ron
+PlaceObject2(depth: 1, name: "żółw"),
+PlaceObject2(depth: 2, name: Encoded(encoding: "shift_jis", string: "日本語")),
+```
+
+Null-terminated strings must not contain null bytes.
+
 ## TODO
 
 * Symbolic character IDs (e.g. `@name`) instead of numbers.
