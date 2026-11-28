@@ -1,0 +1,26 @@
+// Strings in different encodings, as instance names.
+Swf(
+    version: 5,
+    tags: [
+        DefineSprite(id: 1, tags: [ShowFrame, End]),
+
+        // A string literal is UTF-8.
+        PlaceObject2(depth: 1, character: 1, name: "utf8_żółw"),
+        // Other encodings are given by their WHATWG labels.
+        PlaceObject2(
+            depth: 2,
+            character: 1,
+            name: Encoded(encoding: "windows-1252", string: "cp1252_café"),
+        ),
+        PlaceObject2(
+            depth: 3,
+            character: 1,
+            name: Encoded(encoding: "shift_jis", string: "sjis_日本語"),
+        ),
+        // "bytes_", then bytes that are invalid in UTF-8 and Shift-JIS.
+        PlaceObject2(depth: 4, character: 1, name: Bytes("62 79 74 65 73 5f 82 ff")),
+
+        ShowFrame,
+        End,
+    ],
+)
