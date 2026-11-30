@@ -200,6 +200,19 @@ pub enum Tag {
         data: Data,
     },
 
+    /// Color transforms of a button (code 23).
+    DefineButtonCxform {
+        /// The character ID of the button (`ButtonId`).
+        button: u16,
+
+        /// The color transforms (`ButtonColorTransform`), stored as `CXFORM`,
+        /// one after another.
+        ///
+        /// `CXFORM` stores no alpha terms, so `alpha_mult` must be 1 and
+        /// `alpha_add` must be 0.
+        color_transforms: Vec<ColorTransform>,
+    },
+
     /// Marks the SWF as protected (code 24).
     Protect {
         /// The password, written after two zero bytes.

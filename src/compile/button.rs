@@ -1,13 +1,16 @@
-//! Converts the `DefineButton` and `DefineButton2` tags for the swf crate.
+//! Converts the `DefineButton`, `DefineButton2` and `DefineButtonCxform` tags
+//! for the swf crate.
 //!
 //! The values are checked here, so that errors point to the invalid field.
 
 use super::color_transform::convert_color_transform;
 use super::matrix::convert_matrix;
-use crate::source::{ButtonCondAction, ButtonRecord};
+use crate::source::{ButtonCondAction, ButtonRecord, ColorTransform};
 use anyhow::{Context, Result, bail};
 use std::borrow::Cow;
-use swf::{BlendMode, Button, ButtonAction, ButtonActionCondition, ButtonState, ColorTransform};
+use swf::{
+    BlendMode, Button, ButtonAction, ButtonActionCondition, ButtonColorTransform, ButtonState,
+};
 
 /// Converts a `DefineButton` tag into an `swf::Button`, given the data of its
 /// actions.
@@ -57,6 +60,33 @@ pub(super) fn convert_define_button_2<'a>(
     Ok(button)
 }
 
+/// Converts a `DefineButtonCxform` tag into an `swf::ButtonColorTransform`.
+pub(super) fn convert_define_button_cxform(
+    button: u16,
+    color_transforms: &[ColorTransform],
+) -> Result<ButtonColorTransform> {
+    Ok(ButtonColorTransform {
+        id: button,
+        color_transforms: color_transforms
+            .iter()
+            .enumerate()
+            .map(|(i, color_transform)| {
+                convert_cxform(color_transform)
+                    .with_context(|| format!("color_transforms: color transform #{i}"))
+            })
+            .collect::<Result<_>>()?,
+    })
+}
+
+/// Converts a color transform stored as `CXFORM`, failing if it has
+/// non-default alpha terms.
+fn convert_cxform(color_transform: &ColorTransform) -> Result<swf::ColorTransform> {
+    if color_transform.alpha_mult != 1.0 || color_transform.alpha_add != 0 {
+        bail!("DefineButtonCxform cannot encode non-default alpha terms");
+    }
+    convert_color_transform(color_transform)
+}
+
 fn convert_records(records: &[ButtonRecord], tag_version: u8) -> Result<Vec<swf::ButtonRecord>> {
     records
         .iter()
@@ -87,7 +117,7 @@ fn convert_record(record: &ButtonRecord, tag_version: u8) -> Result<swf::ButtonR
             .map(convert_color_transform)
             .transpose()
             .context("color_transform")?
-            .unwrap_or(ColorTransform::IDENTITY),
+            .unwrap_or(swf::ColorTransform::IDENTITY),
         // TODO Add filters and blend modes.
         filters: Vec::new(),
         blend_mode: BlendMode::Normal,
