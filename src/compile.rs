@@ -390,6 +390,9 @@ fn write_tag(tag: &Tag, swf_version: u8, compiler: &Compiler, output: &mut Vec<u
             id: *sound,
             sound_info: Box::new(sound::convert_sound_info(sound_info).context("sound_info")?),
         }),
+        Tag::SoundStreamHead(head) => {
+            swf::Tag::SoundStreamHead(sound::convert_sound_stream_head(head)?)
+        }
         Tag::SoundStreamBlock(sound_data) => {
             data = read_data(sound_data, swf_version, compiler)?;
             swf::Tag::SoundStreamBlock(&data)
@@ -502,6 +505,9 @@ fn write_tag(tag: &Tag, swf_version: u8, compiler: &Compiler, output: &mut Vec<u
             build_number: *build_number,
             compilation_date: *compilation_date,
         }),
+        Tag::SoundStreamHead2(head) => {
+            swf::Tag::SoundStreamHead2(sound::convert_sound_stream_head(head)?)
+        }
         Tag::FrameLabel(frame_label) => {
             // TODO Maybe add support to the swf crate? It silently drops the
             // anchor flag before SWF 6, and can only write it as 1.

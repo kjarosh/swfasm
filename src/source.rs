@@ -221,6 +221,9 @@ pub enum Tag {
         sound_info: SoundInfo,
     },
 
+    /// The format of the sound data of a stream (code 18).
+    SoundStreamHead(SoundStreamHead),
+
     /// A block of the sound data of a stream (code 19).
     ///
     /// The data is written as is (`StreamSoundData`).
@@ -412,6 +415,9 @@ pub enum Tag {
 
     /// Gives the current frame a label (code 43).
     FrameLabel(FrameLabel),
+
+    /// The format of the sound data of a stream (code 45).
+    SoundStreamHead2(SoundStreamHead),
 
     /// Exports characters under names, for other SWFs to import (code 56).
     ///
@@ -1496,6 +1502,56 @@ pub enum SoundType {
 
     /// `sndStereo`.
     Stereo = 1,
+}
+
+/// The format of the sound data of a stream, from a `SoundStreamHead` or
+/// `SoundStreamHead2` tag.
+///
+/// The reserved bits before `PlaybackSoundRate` are written as 0.
+///
+/// ```ron
+/// SoundStreamHead(
+///     playback_rate: Khz11,
+///     playback_size: Bits16,
+///     playback_type: Mono,
+///     stream_compression: Mp3,
+///     stream_rate: Khz11,
+///     stream_size: Bits16,
+///     stream_type: Mono,
+///     sample_count: 441,
+///     latency_seek: 0,
+/// )
+/// ```
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SoundStreamHead {
+    /// `PlaybackSoundRate`.
+    pub playback_rate: SoundRate,
+
+    /// `PlaybackSoundSize`.
+    pub playback_size: SoundSize,
+
+    /// `PlaybackSoundType`.
+    pub playback_type: SoundType,
+
+    /// `StreamSoundCompression`.
+    pub stream_compression: SoundFormat,
+
+    /// `StreamSoundRate`.
+    pub stream_rate: SoundRate,
+
+    /// `StreamSoundSize`.
+    pub stream_size: SoundSize,
+
+    /// `StreamSoundType`.
+    pub stream_type: SoundType,
+
+    /// `StreamSoundSampleCount`.
+    pub sample_count: u16,
+
+    /// `LatencySeek`, written only when set.
+    #[serde(default)]
+    pub latency_seek: Option<i16>,
 }
 
 /// How a sound is played (`SOUNDINFO`).
