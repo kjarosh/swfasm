@@ -221,6 +221,31 @@ pub enum Tag {
         sound_info: SoundInfo,
     },
 
+    /// Sounds of the state transitions of a button (code 17).
+    ///
+    /// Each transition defaults to no sound: a 0 sound ID without
+    /// `SOUNDINFO`.
+    DefineButtonSound {
+        /// The character ID of the button (`ButtonId`).
+        button: u16,
+
+        /// `ButtonSoundChar0` and `ButtonSoundInfo0`.
+        #[serde(default)]
+        over_up_to_idle: ButtonSound,
+
+        /// `ButtonSoundChar1` and `ButtonSoundInfo1`.
+        #[serde(default)]
+        idle_to_over_up: ButtonSound,
+
+        /// `ButtonSoundChar2` and `ButtonSoundInfo2`.
+        #[serde(default)]
+        over_up_to_over_down: ButtonSound,
+
+        /// `ButtonSoundChar3` and `ButtonSoundInfo3`.
+        #[serde(default)]
+        over_down_to_over_up: ButtonSound,
+    },
+
     /// The format of the sound data of a stream (code 18).
     SoundStreamHead(SoundStreamHead),
 
@@ -1670,6 +1695,24 @@ pub enum ButtonCondition {
 
     /// `CondOverDownToIdle`.
     OverDownToIdle = 1 << 8,
+}
+
+/// The sound of a state transition of a button, in `DefineButtonSound`.
+#[derive(Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ButtonSound {
+    /// The character ID of the sound (`ButtonSoundChar`).
+    ///
+    /// Defaults to 0.
+    #[serde(default)]
+    pub sound: u16,
+
+    /// `ButtonSoundInfo`, written only when set.
+    ///
+    /// The swf crate writes it whenever the sound is not 0, so it must be set
+    /// then. Otherwise it's an error.
+    #[serde(default)]
+    pub sound_info: Option<SoundInfo>,
 }
 
 /// A video stream, from a `DefineVideoStream` tag.

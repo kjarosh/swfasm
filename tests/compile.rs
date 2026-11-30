@@ -433,6 +433,8 @@ const STRUCTS: &[&str] = &[
         data: InlineBytes(""){}
     )"#,
     "StartSound(sound: 1{})",
+    "DefineButtonSound(button: 1{})",
+    "DefineButtonSound(button: 1, over_up_to_idle: (sound: 0{}))",
     "SoundStreamHead(
         playback_rate: Khz5_5,
         playback_size: Bits8,
@@ -917,6 +919,53 @@ fn start_sound_errors() {
     assert_err!(
         err(&format!("envelope: [{}]", point.repeat(256))),
         "tag #1: sound_info: envelope: too many points: 256, at most 255"
+    );
+}
+
+#[test]
+fn define_button_sound() {
+    assert_eq!(
+        compile_tags!(
+            "DefineButtonSound(
+                button: 0x1234,
+                over_up_to_idle: (sound: 0x0102, sound_info: (in_point: 0x01020304)),
+                over_up_to_over_down: (sound: 0, sound_info: (sync_stop: true)),
+                over_down_to_over_up: (sound: 3, sound_info: ()),
+            )"
+        ),
+        [
+            0x51, 0x04, // header: code 17, length 17
+            0x34, 0x12, // button ID
+            0x02, 0x01, // over up to idle: sound ID
+            0x01, 0x04, 0x03, 0x02, 0x01, // sound info: in point
+            0x00, 0x00, // idle to over up: no sound
+            0x00, 0x00, // over up to over down: sound ID 0
+            0x20, // sound info: sync stop
+            0x03, 0x00, // over down to over up: sound ID
+            0x00, // sound info: no flags
+        ]
+    );
+    assert_eq!(
+        compile_tags!("DefineButtonSound(button: 1)"),
+        [
+            0x4A, 0x04, // header: code 17, length 10
+            0x01, 0x00, // button ID
+            0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, // no sounds
+        ]
+    );
+}
+
+#[test]
+fn define_button_sound_errors() {
+    assert_err!(
+        tag_err!("DefineButtonSound(button: 1, over_down_to_over_up: (sound: 1))"),
+        "tag #1: over_down_to_over_up: sound_info: required when sound is not 0"
+    );
+    assert_err!(
+        tag_err!(
+            "DefineButtonSound(button: 1, idle_to_over_up: (sound: 1, sound_info: (loop_count: 0)))"
+        ),
+        "tag #1: idle_to_over_up: sound_info: loop_count: 0 has to be larger than 1"
     );
 }
 
