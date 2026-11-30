@@ -6,6 +6,7 @@ mod font;
 mod matrix;
 mod place_object;
 mod shape;
+mod sound;
 mod text;
 mod video;
 
@@ -19,8 +20,8 @@ use std::fmt::Display;
 use swf::{
     CsmTextSettings, DefineBinaryData, DefineBitsJpeg3, DefineSceneAndFrameLabelData, DoAbc2,
     DoAbc2Flag, ExportedAsset, FileAttributes, Fixed8, Fixed16, FrameLabel, FrameLabelData, Header,
-    NameCharacter, ProductInfo, Rectangle, RemoveObject, SwfStr, SymbolClassLink, TagCode,
-    TextGridFit, Twips,
+    NameCharacter, ProductInfo, Rectangle, RemoveObject, StartSound, SwfStr, SymbolClassLink,
+    TagCode, TextGridFit, Twips,
 };
 
 /// Compiles SWF files, with the settings that compiling depends on.
@@ -368,6 +369,10 @@ fn write_tag(tag: &Tag, swf_version: u8, compiler: &Compiler, output: &mut Vec<u
         Tag::DefineFontInfo(info) => {
             swf::Tag::DefineFontInfo(Box::new(font::convert_define_font_info(info, swf_version)?))
         }
+        Tag::StartSound { sound, sound_info } => swf::Tag::StartSound(StartSound {
+            id: *sound,
+            sound_info: Box::new(sound::convert_sound_info(sound_info).context("sound_info")?),
+        }),
         Tag::SoundStreamBlock(sound_data) => {
             data = read_data(sound_data, swf_version, compiler)?;
             swf::Tag::SoundStreamBlock(&data)

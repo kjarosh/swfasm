@@ -423,6 +423,9 @@ const STRUCTS: &[&str] = &[
         records: [(glyphs: [(index: 0, advance: 0{})])],
     )",
     "DefineFontInfo(font: 1{})",
+    "StartSound(sound: 1{})",
+    "StartSound(sound: 1, sound_info: (in_point: 0{}))",
+    "StartSound(sound: 1, sound_info: (envelope: [(pos44: 0, left_level: 0, right_level: 0{})]))",
     r#"DefineBitsJpeg2(id: 1, data: InlineBytes(""){})"#,
     "DefineButtonCxform(button: 1, color_transforms: []{})",
     r#"Protect(password: "a"{})"#,
@@ -708,6 +711,102 @@ fn string_errors() {
             "null-terminated strings must not contain null bytes"
         );
     }
+}
+
+#[test]
+fn start_sound() {
+    assert_eq!(
+        compile_tags!(
+            "StartSound(sound: 0x1234, sound_info: (
+                sync_no_multiple: true,
+                in_point: 0x01020304,
+                out_point: 0x05060708,
+                loop_count: 2,
+                envelope: [(pos44: 0x0A0B0C0D, left_level: 0x8000, right_level: 0xFFFF)],
+            ))"
+        ),
+        [
+            0xD6, 0x03, // header: code 15, length 22
+            0x34, 0x12, // sound ID
+            0x1F, // flags: no multiple, envelope, loops, out point, in point
+            0x04, 0x03, 0x02, 0x01, // in point
+            0x08, 0x07, 0x06, 0x05, // out point
+            0x02, 0x00, // loop count
+            0x01, // count of envelope points
+            0x0D, 0x0C, 0x0B, 0x0A, 0x00, 0x80, 0xFF, 0xFF, // envelope point
+        ]
+    );
+    assert_eq!(
+        compile_tags!("StartSound(sound: 1)"),
+        [
+            0xC3, 0x03, // header: code 15, length 3
+            0x01, 0x00, // sound ID
+            0x00, // flags
+        ]
+    );
+    assert_eq!(
+        compile_tags!("StartSound(sound: 1, sound_info: (sync_stop: true))"),
+        [0xC3, 0x03, 0x01, 0x00, 0x20]
+    );
+    // An envelope without points.
+    assert_eq!(
+        compile_tags!("StartSound(sound: 1, sound_info: (envelope: []))"),
+        [0xC4, 0x03, 0x01, 0x00, 0x08, 0x00]
+    );
+}
+
+#[test]
+fn start_sound_levels() {
+    // Levels are written exactly as given.
+    assert_eq!(
+        compile_tags!(
+            "StartSound(sound: 1, sound_info: (envelope: [
+                (pos44: 0, left_level: 0, right_level: 1),
+                (pos44: 0xFFFFFFFF, left_level: 0x7FFF, right_level: 0x8001),
+            ]))"
+        ),
+        [
+            0xD4, 0x03, // header: code 15, length 20
+            0x01, 0x00, // sound ID
+            0x08, // flags: envelope
+            0x02, // count of envelope points
+            0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0x00, // envelope point
+            0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0x7F, 0x01, 0x80, // envelope point
+        ]
+    );
+}
+
+#[test]
+fn start_sound_errors() {
+    let err =
+        |sound_info: &str| tag_err!(format!("StartSound(sound: 1, sound_info: ({sound_info}))"));
+    assert_err!(
+        err("sync_stop: true, sync_no_multiple: true"),
+        "tag #1: sound_info: sync_stop: can't be set along with sync_no_multiple"
+    );
+    assert_err!(
+        err("loop_count: 0"),
+        "tag #1: sound_info: loop_count: 0 has to be larger than 1"
+    );
+    assert_err!(
+        err("loop_count: 1"),
+        "tag #1: sound_info: loop_count: 1 has to be larger than 1"
+    );
+    let point = "(pos44: 0, left_level: 0, right_level: 0),";
+    let mut expected = vec![0xFF, 0x03, 0xFC, 0x07, 0x00, 0x00]; // long header: length 2044
+    expected.extend([0x01, 0x00, 0x08, 0xFF]); // sound ID, flags, count of envelope points
+    expected.extend([0x00; 8].repeat(255));
+    assert_eq!(
+        compile_tags!(format!(
+            "StartSound(sound: 1, sound_info: (envelope: [{}]))",
+            point.repeat(255)
+        )),
+        expected
+    );
+    assert_err!(
+        err(&format!("envelope: [{}]", point.repeat(256))),
+        "tag #1: sound_info: envelope: too many points: 256, at most 255"
+    );
 }
 
 #[test]
