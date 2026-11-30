@@ -2,7 +2,7 @@
 //!
 //! The values are checked here, so that errors point to the invalid field.
 
-use crate::source::{SoundFormat, SoundInfo, SoundRate, SoundSize, SoundType};
+use crate::source::{SoundFormat, SoundInfo, SoundRate, SoundSize, SoundStreamHead, SoundType};
 use anyhow::{Result, bail};
 use swf::{AudioCompression, SoundEnvelopePoint, SoundEvent};
 
@@ -40,6 +40,40 @@ pub(super) fn convert_sound_format(
         is_16_bit: size == SoundSize::Bits16,
         is_stereo: r#type == SoundType::Stereo,
     }
+}
+
+/// Converts a `SoundStreamHead` or `SoundStreamHead2` tag into an
+/// `swf::SoundStreamHead`.
+pub(super) fn convert_sound_stream_head(head: &SoundStreamHead) -> Result<swf::SoundStreamHead> {
+    // TODO Maybe add support to the swf crate? It writes `LatencySeek`
+    // exactly when the stream compression is MP3.
+    let is_mp3 = head.stream_compression == SoundFormat::Mp3;
+    let latency_seek = match (head.latency_seek, is_mp3) {
+        (Some(latency_seek), true) => latency_seek,
+        // Not written.
+        (None, false) => 0,
+        (Some(_), false) => bail!("latency_seek: can only be set when stream_compression is Mp3"),
+        (None, true) => bail!("latency_seek: required when stream_compression is Mp3"),
+    };
+    Ok(swf::SoundStreamHead {
+        playback_format: convert_sound_format(
+            // The swf crate writes the compression of the playback format into
+            // the reserved bits, so the compression with value 0 writes them
+            // as 0.
+            SoundFormat::UncompressedNativeEndian,
+            head.playback_rate,
+            head.playback_size,
+            head.playback_type,
+        ),
+        stream_format: convert_sound_format(
+            head.stream_compression,
+            head.stream_rate,
+            head.stream_size,
+            head.stream_type,
+        ),
+        num_samples_per_block: head.sample_count,
+        latency_seek,
+    })
 }
 
 /// Converts a `SOUNDINFO` record into an `swf::SoundInfo`.

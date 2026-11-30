@@ -433,6 +433,26 @@ const STRUCTS: &[&str] = &[
         data: InlineBytes(""){}
     )"#,
     "StartSound(sound: 1{})",
+    "SoundStreamHead(
+        playback_rate: Khz5_5,
+        playback_size: Bits8,
+        playback_type: Mono,
+        stream_compression: Adpcm,
+        stream_rate: Khz5_5,
+        stream_size: Bits8,
+        stream_type: Mono,
+        sample_count: 0{}
+    )",
+    "SoundStreamHead2(
+        playback_rate: Khz5_5,
+        playback_size: Bits8,
+        playback_type: Mono,
+        stream_compression: Adpcm,
+        stream_rate: Khz5_5,
+        stream_size: Bits8,
+        stream_type: Mono,
+        sample_count: 0{}
+    )",
     "StartSound(sound: 1, sound_info: (in_point: 0{}))",
     "StartSound(sound: 1, sound_info: (envelope: [(pos44: 0, left_level: 0, right_level: 0{})]))",
     r#"DefineBitsJpeg2(id: 1, data: InlineBytes(""){})"#,
@@ -895,6 +915,114 @@ fn start_sound_errors() {
     assert_err!(
         err(&format!("envelope: [{}]", point.repeat(256))),
         "tag #1: sound_info: envelope: too many points: 256, at most 255"
+    );
+}
+
+#[test]
+fn sound_stream_head() {
+    assert_eq!(
+        compile_tags!(
+            "SoundStreamHead(
+                playback_rate: Khz44,
+                playback_size: Bits16,
+                playback_type: Stereo,
+                stream_compression: Mp3,
+                stream_rate: Khz11,
+                stream_size: Bits8,
+                stream_type: Mono,
+                sample_count: 0x0102,
+                latency_seek: -2,
+            )"
+        ),
+        [
+            0x86, 0x04, // header: code 18, length 6
+            0x0F, // playback: 44 kHz, 16 bits, stereo
+            0x24, // stream: MP3, 11 kHz, 8 bits, mono
+            0x02, 0x01, // sample count
+            0xFE, 0xFF, // latency seek
+        ]
+    );
+    // Without MP3, there is no latency seek.
+    assert_eq!(
+        compile_tags!(
+            "SoundStreamHead(
+                playback_rate: Khz5_5,
+                playback_size: Bits8,
+                playback_type: Mono,
+                stream_compression: Adpcm,
+                stream_rate: Khz22,
+                stream_size: Bits16,
+                stream_type: Stereo,
+                sample_count: 0,
+            )"
+        ),
+        [
+            0x84, 0x04, // header: code 18, length 4
+            0x00, // playback: 5.5 kHz, 8 bits, mono
+            0x1B, // stream: ADPCM, 22 kHz, 16 bits, stereo
+            0x00, 0x00, // sample count
+        ]
+    );
+}
+
+#[test]
+fn sound_stream_head_2() {
+    assert_eq!(
+        compile_tags!(
+            "SoundStreamHead2(
+                playback_rate: Khz44,
+                playback_size: Bits16,
+                playback_type: Stereo,
+                stream_compression: Mp3,
+                stream_rate: Khz11,
+                stream_size: Bits8,
+                stream_type: Mono,
+                sample_count: 0x0102,
+                latency_seek: -2,
+            )"
+        ),
+        [
+            0x46, 0x0B, // header: code 45, length 6
+            0x0F, // playback: 44 kHz, 16 bits, stereo
+            0x24, // stream: MP3, 11 kHz, 8 bits, mono
+            0x02, 0x01, // sample count
+            0xFE, 0xFF, // latency seek
+        ]
+    );
+}
+
+#[test]
+fn sound_stream_head_errors() {
+    assert_err!(
+        tag_err!(
+            "SoundStreamHead(
+                playback_rate: Khz5_5,
+                playback_size: Bits8,
+                playback_type: Mono,
+                stream_compression: Adpcm,
+                stream_rate: Khz5_5,
+                stream_size: Bits8,
+                stream_type: Mono,
+                sample_count: 0,
+                latency_seek: 0,
+            )"
+        ),
+        "tag #1: latency_seek: can only be set when stream_compression is Mp3"
+    );
+    assert_err!(
+        tag_err!(
+            "SoundStreamHead(
+                playback_rate: Khz5_5,
+                playback_size: Bits8,
+                playback_type: Mono,
+                stream_compression: Mp3,
+                stream_rate: Khz5_5,
+                stream_size: Bits8,
+                stream_type: Mono,
+                sample_count: 0,
+            )"
+        ),
+        "tag #1: latency_seek: required when stream_compression is Mp3"
     );
 }
 
