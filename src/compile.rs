@@ -17,8 +17,8 @@ use ron::extensions::Extensions;
 use std::borrow::Cow;
 use std::fmt::Display;
 use swf::{
-    CsmTextSettings, DefineBinaryData, DefineSceneAndFrameLabelData, DoAbc2, DoAbc2Flag,
-    ExportedAsset, FileAttributes, Fixed8, Fixed16, FrameLabel, FrameLabelData, Header,
+    CsmTextSettings, DefineBinaryData, DefineBitsJpeg3, DefineSceneAndFrameLabelData, DoAbc2,
+    DoAbc2Flag, ExportedAsset, FileAttributes, Fixed8, Fixed16, FrameLabel, FrameLabelData, Header,
     NameCharacter, ProductInfo, Rectangle, RemoveObject, SwfStr, SymbolClassLink, TagCode,
     TextGridFit, Twips,
 };
@@ -294,6 +294,7 @@ fn write_tag(tag: &Tag, swf_version: u8, compiler: &Compiler, output: &mut Vec<u
     // borrow it.
     let data;
     let button_data;
+    let alpha_data;
     let mut place_object_data;
     let swf_tag = match tag {
         Tag::ShowFrame => swf::Tag::ShowFrame,
@@ -415,6 +416,26 @@ fn write_tag(tag: &Tag, swf_version: u8, compiler: &Compiler, output: &mut Vec<u
                 &button_data,
                 swf_version,
             )?))
+        }
+        Tag::DefineBitsJpeg3 {
+            id,
+            data: image,
+            alpha_data: alpha,
+        } => {
+            data = read_data(image, swf_version, compiler).context("data")?;
+            alpha_data = alpha
+                .as_ref()
+                .map(|alpha| read_data(alpha, swf_version, compiler))
+                .transpose()
+                .context("alpha_data")?;
+            swf::Tag::DefineBitsJpeg3(DefineBitsJpeg3 {
+                id: *id,
+                version: 3,
+                // Deblocking is unused for version 3.
+                deblocking: Fixed8::ZERO,
+                data: &data,
+                alpha_data: alpha_data.as_deref().unwrap_or_default(),
+            })
         }
         Tag::DefineSprite {
             id,
