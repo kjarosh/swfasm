@@ -1,11 +1,12 @@
-//! Converts the `DefineButton`, `DefineButton2` and `DefineButtonCxform` tags
-//! for the swf crate.
+//! Converts the `DefineButton`, `DefineButton2`, `DefineButtonCxform` and
+//! `DefineButtonSound` tags for the swf crate.
 //!
 //! The values are checked here, so that errors point to the invalid field.
 
 use super::color_transform::convert_color_transform;
 use super::matrix::convert_matrix;
-use crate::source::{ButtonCondAction, ButtonRecord, ColorTransform};
+use super::sound::convert_sound_info;
+use crate::source::{ButtonCondAction, ButtonRecord, ButtonSound, ColorTransform};
 use anyhow::{Context, Result, bail};
 use std::borrow::Cow;
 use swf::{
@@ -58,6 +59,21 @@ pub(super) fn convert_define_button_2<'a>(
     };
     check_action_offsets(&button, swf_version)?;
     Ok(button)
+}
+
+/// Converts the sound of a state transition of a `DefineButtonSound` tag.
+pub(super) fn convert_button_sound(sound: &ButtonSound) -> Result<Option<swf::ButtonSound>> {
+    // TODO Maybe add support to the swf crate? It writes `ButtonSoundInfo`
+    // whenever the sound is not 0.
+    match &sound.sound_info {
+        Some(sound_info) => Ok(Some((
+            sound.sound,
+            convert_sound_info(sound_info).context("sound_info")?,
+        ))),
+        // Written as a 0 sound ID.
+        None if sound.sound == 0 => Ok(None),
+        None => bail!("sound_info: required when sound is not 0"),
+    }
 }
 
 /// Converts a `DefineButtonCxform` tag into an `swf::ButtonColorTransform`.

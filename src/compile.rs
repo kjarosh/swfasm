@@ -18,9 +18,9 @@ use ron::extensions::Extensions;
 use std::borrow::Cow;
 use std::fmt::Display;
 use swf::{
-    CsmTextSettings, DefineBinaryData, DefineBitsJpeg3, DefineSceneAndFrameLabelData, DoAbc2,
-    DoAbc2Flag, ExportedAsset, FileAttributes, Fixed8, Fixed16, FrameLabel, FrameLabelData, Header,
-    NameCharacter, ProductInfo, Rectangle, RemoveObject, Sound, StartSound, SwfStr,
+    ButtonSounds, CsmTextSettings, DefineBinaryData, DefineBitsJpeg3, DefineSceneAndFrameLabelData,
+    DoAbc2, DoAbc2Flag, ExportedAsset, FileAttributes, Fixed8, Fixed16, FrameLabel, FrameLabelData,
+    Header, NameCharacter, ProductInfo, Rectangle, RemoveObject, Sound, StartSound, SwfStr,
     SymbolClassLink, TagCode, TextGridFit, Twips,
 };
 
@@ -390,6 +390,23 @@ fn write_tag(tag: &Tag, swf_version: u8, compiler: &Compiler, output: &mut Vec<u
             id: *sound,
             sound_info: Box::new(sound::convert_sound_info(sound_info).context("sound_info")?),
         }),
+        Tag::DefineButtonSound {
+            button,
+            over_up_to_idle,
+            idle_to_over_up,
+            over_up_to_over_down,
+            over_down_to_over_up,
+        } => swf::Tag::DefineButtonSound(Box::new(ButtonSounds {
+            id: *button,
+            over_to_up_sound: button::convert_button_sound(over_up_to_idle)
+                .context("over_up_to_idle")?,
+            up_to_over_sound: button::convert_button_sound(idle_to_over_up)
+                .context("idle_to_over_up")?,
+            over_to_down_sound: button::convert_button_sound(over_up_to_over_down)
+                .context("over_up_to_over_down")?,
+            down_to_over_sound: button::convert_button_sound(over_down_to_over_up)
+                .context("over_down_to_over_up")?,
+        })),
         Tag::SoundStreamHead(head) => {
             swf::Tag::SoundStreamHead(sound::convert_sound_stream_head(head)?)
         }
