@@ -434,7 +434,7 @@ const STRUCTS: &[&str] = &[
     )"#,
     "StartSound(sound: 1{})",
     "DefineButtonSound(button: 1{})",
-    "DefineButtonSound(button: 1, over_up_to_idle: (sound: 0{}))",
+    "DefineButtonSound(button: 1, over_up_to_idle: (sound: 1{}))",
     "SoundStreamHead(
         playback_rate: Khz5_5,
         playback_size: Bits8,
@@ -929,8 +929,8 @@ fn define_button_sound() {
             "DefineButtonSound(
                 button: 0x1234,
                 over_up_to_idle: (sound: 0x0102, sound_info: (in_point: 0x01020304)),
-                over_up_to_over_down: (sound: 0, sound_info: (sync_stop: true)),
-                over_down_to_over_up: (sound: 3, sound_info: ()),
+                over_up_to_over_down: (sound: 2, sound_info: (sync_stop: true)),
+                over_down_to_over_up: (sound: 3),
             )"
         ),
         [
@@ -939,7 +939,7 @@ fn define_button_sound() {
             0x02, 0x01, // over up to idle: sound ID
             0x01, 0x04, 0x03, 0x02, 0x01, // sound info: in point
             0x00, 0x00, // idle to over up: no sound
-            0x00, 0x00, // over up to over down: sound ID 0
+            0x02, 0x00, // over up to over down: sound ID
             0x20, // sound info: sync stop
             0x03, 0x00, // over down to over up: sound ID
             0x00, // sound info: no flags
@@ -958,8 +958,8 @@ fn define_button_sound() {
 #[test]
 fn define_button_sound_errors() {
     assert_err!(
-        tag_err!("DefineButtonSound(button: 1, over_down_to_over_up: (sound: 1))"),
-        "tag #1: over_down_to_over_up: sound_info: required when sound is not 0"
+        tag_err!("DefineButtonSound(button: 1, over_down_to_over_up: (sound: 0))"),
+        "tag #1: over_down_to_over_up: sound: cannot be 0, leave out the transition instead"
     );
     assert_err!(
         tag_err!(

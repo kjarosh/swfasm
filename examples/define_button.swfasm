@@ -88,7 +88,7 @@ Swf(
         // pressed.
         DefineButtonSound(
             button: 4,
-            idle_to_over_up: (sound: 5, sound_info: ()),
+            idle_to_over_up: (sound: 5),
             over_up_to_over_down: (sound: 5, sound_info: (loop_count: 2)),
         ),
 

@@ -223,7 +223,7 @@ pub enum Tag {
 
     /// Sounds of the state transitions of a button (code 17).
     ///
-    /// Each transition defaults to no sound: a 0 sound ID without
+    /// A transition without a sound is written as a 0 sound ID, without
     /// `SOUNDINFO`.
     DefineButtonSound {
         /// The character ID of the button (`ButtonId`).
@@ -231,19 +231,19 @@ pub enum Tag {
 
         /// `ButtonSoundChar0` and `ButtonSoundInfo0`.
         #[serde(default)]
-        over_up_to_idle: ButtonSound,
+        over_up_to_idle: Option<ButtonSound>,
 
         /// `ButtonSoundChar1` and `ButtonSoundInfo1`.
         #[serde(default)]
-        idle_to_over_up: ButtonSound,
+        idle_to_over_up: Option<ButtonSound>,
 
         /// `ButtonSoundChar2` and `ButtonSoundInfo2`.
         #[serde(default)]
-        over_up_to_over_down: ButtonSound,
+        over_up_to_over_down: Option<ButtonSound>,
 
         /// `ButtonSoundChar3` and `ButtonSoundInfo3`.
         #[serde(default)]
-        over_down_to_over_up: ButtonSound,
+        over_down_to_over_up: Option<ButtonSound>,
     },
 
     /// The format of the sound data of a stream (code 18).
@@ -1698,21 +1698,19 @@ pub enum ButtonCondition {
 }
 
 /// The sound of a state transition of a button, in `DefineButtonSound`.
-#[derive(Debug, Default, Deserialize)]
+#[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ButtonSound {
     /// The character ID of the sound (`ButtonSoundChar`).
     ///
-    /// Defaults to 0.
-    #[serde(default)]
+    /// 0 is written for transitions without a sound, so it's an error.
     pub sound: u16,
 
-    /// `ButtonSoundInfo`, written only when set.
+    /// `ButtonSoundInfo`.
     ///
-    /// The swf crate writes it whenever the sound is not 0, so it must be set
-    /// then. Otherwise it's an error.
+    /// Defaults to no flags and no optional fields.
     #[serde(default)]
-    pub sound_info: Option<SoundInfo>,
+    pub sound_info: SoundInfo,
 }
 
 /// A video stream, from a `DefineVideoStream` tag.
