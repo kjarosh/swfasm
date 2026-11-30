@@ -599,6 +599,23 @@ fn write_tag(tag: &Tag, swf_version: u8, compiler: &Compiler, output: &mut Vec<u
             name: name.as_swf_str(),
             copyright_info: copyright.as_swf_str(),
         },
+        Tag::EnableTelemetry { password_hash } => {
+            let password_hash: &[u8] = match password_hash {
+                Some(password_hash) => {
+                    data =
+                        read_data(password_hash, swf_version, compiler).context("password_hash")?;
+                    // TODO Maybe add support to the swf crate? It writes
+                    // exactly the first 32 bytes of the hash, and panics when
+                    // there are fewer.
+                    if data.len() != 32 {
+                        bail!("password_hash: expected 32 bytes, got {}", data.len());
+                    }
+                    &data
+                }
+                None => &[],
+            };
+            swf::Tag::EnableTelemetry { password_hash }
+        }
         Tag::Raw {
             code,
             data: body,

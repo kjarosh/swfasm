@@ -567,6 +567,17 @@ pub enum Tag {
         copyright: NullTerminatedSwfString,
     },
 
+    /// Enables telemetry (code 93).
+    EnableTelemetry {
+        /// The password hash (`PasswordHash`), written after two reserved
+        /// zero bytes.
+        ///
+        /// It must be exactly 32 bytes long. Without it, the tag has only the
+        /// reserved bytes.
+        #[serde(default)]
+        password_hash: Option<Data>,
+    },
+
     /// A tag with an arbitrary code and body.
     ///
     /// The body is written as is, with the short (2 byte) header form when it

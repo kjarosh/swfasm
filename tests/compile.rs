@@ -459,6 +459,7 @@ const STRUCTS: &[&str] = &[
     r#"DefineSceneAndFrameLabelData(scenes: [(frame: 0, name: "a"{})])"#,
     r#"DefineBinaryData(id: 1, data: InlineBytes(""){})"#,
     r#"DefineFontName(font: 1, name: "a"{})"#,
+    "EnableTelemetry(password_hash: None{})",
 ];
 
 /// Like [`STRUCTS`], for structs that need a feature to compile, with whether
@@ -568,21 +569,27 @@ const DATA_FIELDS: &[&str] = &[
     "Metadata({})",
     "DoAbc2(data: {})",
     "DefineBinaryData(id: 1, data: {})",
+    "EnableTelemetry(password_hash: {})",
 ];
 
 #[test]
 fn data_from_file() {
     // Data from a file is written like the same data inline. The path is 16
-    // bytes long, as `DebugId` takes exactly 16 bytes.
+    // bytes long, as `DebugId` takes exactly 16 bytes, or 32 bytes for
+    // `EnableTelemetry`, which takes exactly 32.
     for field in DATA_FIELDS {
+        let path = if field.starts_with("EnableTelemetry") {
+            "0123456789abcdef0123456789abcdef"
+        } else {
+            "0123456789abcdef"
+        };
+        let hex: String = path.bytes().map(|byte| format!("{byte:02x}")).collect();
         assert_eq!(
             compile_tags!(
-                field.replace("{}", r#"File("0123456789abcdef")"#),
+                field.replace("{}", &format!("File({path:?})")),
                 &PathAsContents
             ),
-            compile_tags!(
-                field.replace("{}", r#"InlineBytes("30313233343536373839616263646566")"#)
-            ),
+            compile_tags!(field.replace("{}", &format!("InlineBytes({hex:?})"))),
             "{field}"
         );
     }
@@ -3731,6 +3738,47 @@ fn define_font_name() {
         compile_tags!(r#"DefineFontName(font: 1, name: "a")"#),
         [0x05, 0x16, 0x01, 0x00, b'a', 0x00, 0x00]
     );
+}
+
+#[test]
+fn enable_telemetry() {
+    let hash = "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f";
+    let mut expected = vec![
+        0x62, 0x17, // header: code 93, length 34
+        0x00, 0x00, // reserved
+    ];
+    expected.extend(0..32); // password hash
+    assert_eq!(
+        compile_tags!(format!(
+            r#"EnableTelemetry(password_hash: InlineBytes("{hash}"))"#
+        )),
+        expected
+    );
+    assert_eq!(
+        compile_tags!("EnableTelemetry()"),
+        [
+            0x42, 0x17, // header: code 93, length 2
+            0x00, 0x00, // reserved
+        ]
+    );
+}
+
+#[test]
+fn enable_telemetry_errors() {
+    let err = |hash: &str| {
+        tag_err!(format!(
+            r#"EnableTelemetry(password_hash: InlineBytes("{hash}"))"#
+        ))
+    };
+    assert_err!(
+        err(&"00".repeat(31)),
+        "tag #1: password_hash: expected 32 bytes, got 31"
+    );
+    assert_err!(
+        err(&"00".repeat(33)),
+        "tag #1: password_hash: expected 32 bytes, got 33"
+    );
+    assert_err!(err(""), "tag #1: password_hash: expected 32 bytes, got 0");
 }
 
 #[test]
