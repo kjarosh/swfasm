@@ -185,6 +185,30 @@ pub enum Tag {
     /// (code 13).
     DefineFontInfo(DefineFontInfo),
 
+    /// Defines a sound (code 14).
+    DefineSound {
+        /// The character ID (`SoundId`).
+        id: u16,
+
+        /// The format of the data (`SoundFormat`).
+        format: SoundFormat,
+
+        /// The sampling rate (`SoundRate`).
+        rate: SoundRate,
+
+        /// `SoundSize`.
+        size: SoundSize,
+
+        /// `SoundType`.
+        r#type: SoundType,
+
+        /// `SoundSampleCount`.
+        sample_count: u32,
+
+        /// The sound data (`SoundData`).
+        data: Data,
+    },
+
     /// Starts a sound (code 15).
     StartSound {
         /// The character ID of the sound (`SoundId`).
@@ -1399,6 +1423,79 @@ pub struct DefineFontInfo {
     /// Their count is not stored: the table takes the rest of the tag.
     #[serde(default)]
     pub codes: Vec<u16>,
+}
+
+/// A format of sound data, with its value in `SoundFormat`.
+#[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
+pub enum SoundFormat {
+    /// Uncompressed, native-endian.
+    UncompressedNativeEndian = 0,
+
+    /// ADPCM.
+    Adpcm = 1,
+
+    /// MP3.
+    Mp3 = 2,
+
+    /// Uncompressed, little-endian.
+    UncompressedLittleEndian = 3,
+
+    /// Nellymoser 16 kHz.
+    Nellymoser16Khz = 4,
+
+    /// Nellymoser 8 kHz.
+    Nellymoser8Khz = 5,
+
+    /// Nellymoser.
+    Nellymoser = 6,
+
+    /// G.711 A-law.
+    G711ALaw = 7,
+
+    /// G.711 μ-law.
+    G711MuLaw = 8,
+
+    /// AAC.
+    Aac = 10,
+
+    /// Speex.
+    Speex = 11,
+}
+
+/// A sampling rate of sound, with its value in `SoundRate`.
+#[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
+pub enum SoundRate {
+    /// 5.5 kHz.
+    Khz5_5 = 0,
+
+    /// 11 kHz.
+    Khz11 = 1,
+
+    /// 22 kHz.
+    Khz22 = 2,
+
+    /// 44 kHz.
+    Khz44 = 3,
+}
+
+/// A size of sound samples, with its value in `SoundSize`.
+#[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
+pub enum SoundSize {
+    /// `snd8Bit`.
+    Bits8 = 0,
+
+    /// `snd16Bit`.
+    Bits16 = 1,
+}
+
+/// A number of sound channels, with its value in `SoundType`.
+#[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
+pub enum SoundType {
+    /// `sndMono`.
+    Mono = 0,
+
+    /// `sndStereo`.
+    Stereo = 1,
 }
 
 /// How a sound is played (`SOUNDINFO`).

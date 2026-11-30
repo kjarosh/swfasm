@@ -423,6 +423,15 @@ const STRUCTS: &[&str] = &[
         records: [(glyphs: [(index: 0, advance: 0{})])],
     )",
     "DefineFontInfo(font: 1{})",
+    r#"DefineSound(
+        id: 1,
+        format: Mp3,
+        rate: Khz5_5,
+        size: Bits8,
+        type: Mono,
+        sample_count: 0,
+        data: InlineBytes(""){}
+    )"#,
     "StartSound(sound: 1{})",
     "StartSound(sound: 1, sound_info: (in_point: 0{}))",
     "StartSound(sound: 1, sound_info: (envelope: [(pos44: 0, left_level: 0, right_level: 0{})]))",
@@ -563,6 +572,15 @@ const DATA_FIELDS: &[&str] = &[
     "DefineButton(id: 1, records: [], actions: {})",
     "JpegTables({})",
     "DoAction({})",
+    "DefineSound(
+        id: 1,
+        format: Mp3,
+        rate: Khz5_5,
+        size: Bits8,
+        type: Mono,
+        sample_count: 0,
+        data: {},
+    )",
     "SoundStreamBlock({})",
     "DefineBitsJpeg2(id: 1, data: {})",
     "DefineButton2(id: 1, records: [], actions: [(conditions: [], actions: {})])",
@@ -709,6 +727,77 @@ fn string_errors() {
         assert_err!(
             tag_err!(field.replace("{}", r#""a\0b""#)),
             "null-terminated strings must not contain null bytes"
+        );
+    }
+}
+
+#[test]
+fn define_sound() {
+    assert_eq!(
+        compile_tags!(
+            r#"DefineSound(
+                id: 0x1234,
+                format: Mp3,
+                rate: Khz44,
+                size: Bits16,
+                type: Stereo,
+                sample_count: 0x01020304,
+                data: InlineBytes("ff fb"),
+            )"#
+        ),
+        [
+            0x89, 0x03, // header: code 14, length 9
+            0x34, 0x12, // ID
+            0x2F, // format 2, rate 3, 16 bits, stereo
+            0x04, 0x03, 0x02, 0x01, // sample count
+            0xFF, 0xFB, // data
+        ]
+    );
+}
+
+#[test]
+fn define_sound_formats_and_rates() {
+    let sound = |format: &str, rate: &str| {
+        compile_tags!(format!(
+            r#"DefineSound(
+                id: 1,
+                format: {format},
+                rate: {rate},
+                size: Bits8,
+                type: Mono,
+                sample_count: 0,
+                data: InlineBytes(""),
+            )"#
+        ))
+    };
+    let expected = |flags: u8| {
+        [
+            0x87, 0x03, // header: code 14, length 7
+            0x01, 0x00,  // ID
+            flags, // format, rate, 8 bits, mono
+            0x00, 0x00, 0x00, 0x00, // sample count
+        ]
+    };
+    for (format, value) in [
+        ("UncompressedNativeEndian", 0),
+        ("Adpcm", 1),
+        ("Mp3", 2),
+        ("UncompressedLittleEndian", 3),
+        ("Nellymoser16Khz", 4),
+        ("Nellymoser8Khz", 5),
+        ("Nellymoser", 6),
+        ("G711ALaw", 7),
+        ("G711MuLaw", 8),
+        ("Aac", 10),
+        ("Speex", 11),
+    ] {
+        assert_eq!(sound(format, "Khz5_5"), expected(value << 4), "{format}");
+    }
+    for (rate, value) in [("Khz5_5", 0), ("Khz11", 1), ("Khz22", 2), ("Khz44", 3)] {
+        assert_eq!(
+            sound("UncompressedNativeEndian", rate),
+            expected(value << 2),
+            "{rate}"
         );
     }
 }
