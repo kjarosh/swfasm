@@ -428,6 +428,8 @@ const STRUCTS: &[&str] = &[
     "PlaceObject2(depth: 1{})",
     r#"PlaceObject2(depth: 1, clip_actions: [(events: [], actions: InlineBytes(""){})])"#,
     "RemoveObject2(depth: 1{})",
+    "DefineButton2(id: 1, records: []{})",
+    r#"DefineButton2(id: 1, records: [], actions: [(conditions: [], actions: InlineBytes(""){})])"#,
     "DefineSprite(id: 1, tags: []{})",
     r#"NameCharacter(character: 1, name: "a"{})"#,
     "ProductInfo(
@@ -555,6 +557,7 @@ const DATA_FIELDS: &[&str] = &[
     "JpegTables({})",
     "DoAction({})",
     "DefineBitsJpeg2(id: 1, data: {})",
+    "DefineButton2(id: 1, records: [], actions: [(conditions: [], actions: {})])",
     "DoInitAction(sprite: 1, actions: {})",
     "VideoFrame(stream: 1, frame: 0, data: {})",
     "DebugId({})",
@@ -2021,11 +2024,224 @@ fn define_button_errors() {
         "tag #1: records: record #1: matrix: scale_x: 0.1 is not representable as a 16.16 fixed point number"
     );
     assert_err!(
+        record_err("(states: [Up], character: 1, depth: 2, color_transform: ())"),
+        "tag #1: records: record #1: color_transform: DefineButton cannot encode it, \
+         DefineButton2 can"
+    );
+    assert_err!(
         compile_err!(
             r#"Swf(version: 10, tags: [DefineButton(id: 1, records: [], actions: File("x"))])"#,
             &Failing
         ),
         r#"tag #0: actions: failed to read file "x": no file named x"#
+    );
+}
+
+#[test]
+fn define_button_2() {
+    assert_eq!(
+        compile_tags!(
+            r#"DefineButton2(
+                id: 0x1234,
+                track_as_menu: true,
+                records: [
+                    (
+                        states: [Up, HitTest],
+                        character: 2,
+                        depth: 3,
+                        color_transform: (alpha_mult: 0.5),
+                    ),
+                    (states: [Over], character: 4, depth: 5),
+                ],
+                actions: [
+                    (
+                        conditions: [IdleToOverUp, OverDownToIdle],
+                        key_press: 0x7F,
+                        actions: InlineBytes("07 00"),
+                    ),
+                    (conditions: [], actions: InlineBytes("00")),
+                ],
+            )"#
+        ),
+        [
+            0xA4, 0x08, // header: code 34, length 36
+            0x34, 0x12, // ID
+            0x01, // flags: track as menu
+            0x16, 0x00, // offset of the actions: 22
+            0x09, 0x02, 0x00, 0x03, 0x00,
+            0x00, // states up and hit test, character, depth, matrix
+            // Color transform: multiplication terms 1, 1, 1, 0.5 in 10 bits.
+            0x69, 0x00, 0x40, 0x10, 0x02, 0x00, //
+            0x02, 0x04, 0x00, 0x05, 0x00, 0x00, // state over, character, depth, matrix
+            0x00, // color transform: identity
+            0x00, // end of records
+            0x06, 0x00, // size of the action record: 6
+            0x01, 0xFF, // conditions: idle to over up, over down to idle, key press 127
+            0x07, 0x00, // actions
+            0x00, 0x00, // size of the last action record: 0
+            0x00, 0x00, // no conditions
+            0x00, // actions
+        ]
+    );
+    assert_eq!(
+        compile_tags!("DefineButton2(id: 1, records: [])"),
+        [
+            0x86, 0x08, // header: code 34, length 6
+            0x01, 0x00, // ID
+            0x00, // flags
+            0x00, 0x00, // no actions
+            0x00, // end of records
+        ]
+    );
+    // Without actions, the offset of the actions is 0.
+    assert_eq!(
+        compile_tags!("DefineButton2(id: 1, records: [(states: [Up], character: 2, depth: 3)])"),
+        [
+            0x8D, 0x08, // header: code 34, length 13
+            0x01, 0x00, // ID
+            0x00, // flags
+            0x00, 0x00, // no actions
+            0x01, 0x02, 0x00, 0x03, 0x00, 0x00, // state up, character, depth, matrix
+            0x00, // color transform: identity
+            0x00, // end of records
+        ]
+    );
+}
+
+#[test]
+fn define_button_2_conditions() {
+    for (condition, flags) in [
+        ("IdleToOverUp", [0x01, 0x00]),
+        ("OverUpToIdle", [0x02, 0x00]),
+        ("OverUpToOverDown", [0x04, 0x00]),
+        ("OverDownToOverUp", [0x08, 0x00]),
+        ("OverDownToOutDown", [0x10, 0x00]),
+        ("OutDownToOverDown", [0x20, 0x00]),
+        ("OutDownToIdle", [0x40, 0x00]),
+        ("IdleToOverDown", [0x80, 0x00]),
+        ("OverDownToIdle", [0x00, 0x01]),
+    ] {
+        assert_eq!(
+            compile_tags!(format!(
+                r#"DefineButton2(
+                    id: 1,
+                    records: [],
+                    actions: [(conditions: [{condition}], actions: InlineBytes(""))],
+                )"#
+            )),
+            [
+                0x8A, 0x08, // header: code 34, length 10
+                0x01, 0x00, // ID
+                0x00, // flags
+                0x03, 0x00, // offset of the actions: 3
+                0x00, // end of records
+                0x00, 0x00, // size of the last action record: 0
+                flags[0], flags[1], // conditions
+            ],
+            "{condition}"
+        );
+    }
+}
+
+#[test]
+fn define_button_2_max_offsets() {
+    // Each record takes 7 bytes, so the actions after 9361 of them start at
+    // 65530: after the 2 bytes of their offset, the records and the end flag.
+    let records = |count: usize| "(states: [Up], character: 1, depth: 1),".repeat(count);
+    let button = |count: usize| {
+        format!(
+            r#"DefineButton2(
+                id: 1,
+                records: [{}],
+                actions: [(conditions: [], actions: InlineBytes(""))],
+            )"#,
+            records(count)
+        )
+    };
+    let mut expected = vec![0xBF, 0x08, 0x01, 0x00, 0x01, 0x00]; // long header: length 65537
+    expected.extend([0x01, 0x00, 0x00, 0xFA, 0xFF]); // ID, flags, offset of the actions
+    expected.extend([0x01, 0x01, 0x00, 0x01, 0x00, 0x00, 0x00].repeat(9361));
+    expected.push(0x00); // end of records
+    expected.extend([0x00, 0x00, 0x00, 0x00]); // the last action record
+    assert_eq!(compile_tags!(button(9361)), expected);
+    assert_err!(
+        tag_err!(button(9362)),
+        "tag #1: actions: the actions start at offset 65537, which does not fit in 16 bits"
+    );
+    // Without actions, the offset is not written.
+    assert_eq!(
+        compile_tags!(format!(
+            "DefineButton2(id: 1, records: [{}])",
+            records(9362)
+        ))
+        .len(),
+        6 + 5 + 7 * 9362 + 1
+    );
+
+    // An action record with 65531 bytes of actions takes 65535 bytes.
+    let button = |len: usize, last: &str| {
+        format!(
+            r#"DefineButton2(
+                id: 1,
+                records: [],
+                actions: [(conditions: [], actions: InlineBytes("{}")){last}],
+            )"#,
+            "00".repeat(len)
+        )
+    };
+    let last = r#", (conditions: [], actions: InlineBytes(""))"#;
+    let mut expected = vec![0xBF, 0x08, 0x09, 0x00, 0x01, 0x00]; // long header: length 65545
+    expected.extend([0x01, 0x00, 0x00, 0x03, 0x00, 0x00]); // ID to the end of records
+    expected.extend([0xFF, 0xFF, 0x00, 0x00]); // size of the action record, conditions
+    expected.extend(vec![0x00; 65531]);
+    expected.extend([0x00, 0x00, 0x00, 0x00]); // the last action record
+    assert_eq!(compile_tags!(button(65531, last)), expected);
+    assert_err!(
+        tag_err!(button(65532, last)),
+        "tag #1: actions: action #0: the record is 65536 bytes, which does not fit in 16 bits"
+    );
+    // The size of the last action record is not written.
+    let mut expected = vec![0xBF, 0x08, 0x06, 0x00, 0x01, 0x00]; // long header: length 65542
+    expected.extend([0x01, 0x00, 0x00, 0x03, 0x00, 0x00]); // ID to the end of records
+    expected.extend([0x00, 0x00, 0x00, 0x00]); // size of the last action record, conditions
+    expected.extend(vec![0x00; 65532]);
+    assert_eq!(compile_tags!(button(65532, "")), expected);
+}
+
+#[test]
+fn define_button_2_errors() {
+    assert_err!(
+        tag_err!(
+            r#"DefineButton2(
+                id: 1,
+                records: [(states: [Up], character: 1, depth: 1, color_transform: (red_mult: 64))],
+            )"#
+        ),
+        "tag #1: records: record #0: color_transform: red_mult: 64 is out of range"
+    );
+    assert_err!(
+        tag_err!(
+            r#"DefineButton2(
+                id: 1,
+                records: [],
+                actions: [
+                    (conditions: [], actions: InlineBytes("")),
+                    (conditions: [], key_press: 128, actions: InlineBytes("")),
+                ],
+            )"#
+        ),
+        "tag #1: actions: action #1: key_press: 128 does not fit in 7 bits"
+    );
+    assert_err!(
+        compile_err!(
+            r#"Swf(version: 10, tags: [DefineButton2(
+                id: 1,
+                records: [],
+                actions: [(conditions: [], actions: File("x"))],
+            )])"#,
+            &Failing
+        ),
+        r#"tag #0: actions: action #0: failed to read file "x": no file named x"#
     );
 }
 
