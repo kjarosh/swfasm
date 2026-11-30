@@ -1,6 +1,7 @@
 //! Compiles the textual (RON) representation of a SWF file into a SWF file.
 
 mod button;
+mod color_transform;
 mod font;
 mod matrix;
 mod place_object;
