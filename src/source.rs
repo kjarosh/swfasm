@@ -185,6 +185,18 @@ pub enum Tag {
     /// (code 13).
     DefineFontInfo(DefineFontInfo),
 
+    /// Starts a sound (code 15).
+    StartSound {
+        /// The character ID of the sound (`SoundId`).
+        sound: u16,
+
+        /// `SoundInfo`.
+        ///
+        /// Defaults to no flags and no optional fields.
+        #[serde(default)]
+        sound_info: SoundInfo,
+    },
+
     /// A block of the sound data of a stream (code 19).
     ///
     /// The data is written as is (`StreamSoundData`).
@@ -1387,6 +1399,55 @@ pub struct DefineFontInfo {
     /// Their count is not stored: the table takes the rest of the tag.
     #[serde(default)]
     pub codes: Vec<u16>,
+}
+
+/// How a sound is played (`SOUNDINFO`).
+///
+/// The optional fields are written only when set, along with the flags saying
+/// that they are present.
+#[derive(Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SoundInfo {
+    /// `SyncStop`.
+    #[serde(default)]
+    pub sync_stop: bool,
+
+    /// `SyncNoMultiple`.
+    #[serde(default)]
+    pub sync_no_multiple: bool,
+
+    /// `InPoint`.
+    #[serde(default)]
+    pub in_point: Option<u32>,
+
+    /// `OutPoint`.
+    #[serde(default)]
+    pub out_point: Option<u32>,
+
+    /// `LoopCount`.
+    #[serde(default)]
+    pub loop_count: Option<u16>,
+
+    /// The points of the envelope (`EnvelopeRecords`).
+    ///
+    /// Their count (`EnvPoints`) is stored in a byte, so more than 255 points
+    /// are an error.
+    #[serde(default)]
+    pub envelope: Option<Vec<SoundEnvelope>>,
+}
+
+/// A point of a sound envelope (`SOUNDENVELOPE`).
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SoundEnvelope {
+    /// `Pos44`.
+    pub pos44: u32,
+
+    /// `LeftLevel`.
+    pub left_level: u16,
+
+    /// `RightLevel`.
+    pub right_level: u16,
 }
 
 /// An action of a button with its conditions (`BUTTONCONDACTION`), in
