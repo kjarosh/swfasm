@@ -209,6 +209,19 @@ fn rgb(color: &Color) -> Result<swf::Color> {
     })
 }
 
+/// Converts a color stored as `RGBA`, failing if it has no alpha.
+fn rgba(color: &Color) -> Result<swf::Color> {
+    let Some(a) = color.a else {
+        bail!("the color has no alpha, but is stored as RGBA");
+    };
+    Ok(swf::Color {
+        r: color.r,
+        g: color.g,
+        b: color.b,
+        a,
+    })
+}
+
 /// Fails if `raw`, the encoding of `value`, does not fit in `num_bits` signed
 /// bits.
 fn check_sbits(raw: i32, num_bits: u32, value: impl Display) -> Result<()> {
@@ -323,7 +336,9 @@ fn write_tag(tag: &Tag, swf_version: u8, compiler: &Compiler, output: &mut Vec<u
         Tag::DefineFont { id, glyphs } => {
             swf::Tag::DefineFont(font::convert_define_font(*id, glyphs, swf_version)?)
         }
-        Tag::DefineText(text) => swf::Tag::DefineText(Box::new(text::convert_define_text(text)?)),
+        Tag::DefineText(text) => {
+            swf::Tag::DefineText(Box::new(text::convert_define_text(text, 1)?))
+        }
         Tag::RemoveObject { character, depth } => swf::Tag::RemoveObject(RemoveObject {
             depth: *depth,
             character_id: Some(*character),
@@ -364,6 +379,9 @@ fn write_tag(tag: &Tag, swf_version: u8, compiler: &Compiler, output: &mut Vec<u
             depth: *depth,
             character_id: None,
         }),
+        Tag::DefineText2(text) => {
+            swf::Tag::DefineText2(Box::new(text::convert_define_text(text, 2)?))
+        }
         Tag::DefineButton2 {
             id,
             track_as_menu,
