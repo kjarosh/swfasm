@@ -622,6 +622,18 @@ pub enum Tag {
         copyright: NullTerminatedSwfString,
     },
 
+    /// Starts a sound by the name of its class (code 89).
+    StartSound2 {
+        /// The name of the class of the sound (`SoundClassName`).
+        class_name: NullTerminatedSwfString,
+
+        /// `SoundInfo`.
+        ///
+        /// Defaults to no flags and no optional fields.
+        #[serde(default)]
+        sound_info: SoundInfo,
+    },
+
     /// Enables telemetry (code 93).
     EnableTelemetry {
         /// The password hash (`PasswordHash`), written after two reserved

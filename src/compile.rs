@@ -648,6 +648,13 @@ fn write_tag(tag: &Tag, swf_version: u8, compiler: &Compiler, output: &mut Vec<u
             name: name.as_swf_str(),
             copyright_info: copyright.as_swf_str(),
         },
+        Tag::StartSound2 {
+            class_name,
+            sound_info,
+        } => swf::Tag::StartSound2 {
+            class_name: class_name.as_swf_str(),
+            sound_info: Box::new(sound::convert_sound_info(sound_info).context("sound_info")?),
+        },
         Tag::EnableTelemetry { password_hash } => {
             let password_hash: &[u8] = match password_hash {
                 Some(password_hash) => {
