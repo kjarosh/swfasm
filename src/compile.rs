@@ -280,6 +280,7 @@ fn write_tag(tag: &Tag, swf_version: u8, compiler: &Compiler, output: &mut Vec<u
     // The data of the tag, if it has any, declared here so that `swf_tag` can
     // borrow it.
     let data;
+    let button_data;
     let mut place_object_data;
     let swf_tag = match tag {
         Tag::ShowFrame => swf::Tag::ShowFrame,
@@ -363,6 +364,29 @@ fn write_tag(tag: &Tag, swf_version: u8, compiler: &Compiler, output: &mut Vec<u
             depth: *depth,
             character_id: None,
         }),
+        Tag::DefineButton2 {
+            id,
+            track_as_menu,
+            records,
+            actions,
+        } => {
+            button_data = actions
+                .iter()
+                .enumerate()
+                .map(|(i, action)| {
+                    read_data(&action.actions, swf_version, compiler)
+                        .with_context(|| format!("actions: action #{i}"))
+                })
+                .collect::<Result<Vec<_>>>()?;
+            swf::Tag::DefineButton2(Box::new(button::convert_define_button_2(
+                *id,
+                *track_as_menu,
+                records,
+                actions,
+                &button_data,
+                swf_version,
+            )?))
+        }
         Tag::DefineSprite {
             id,
             num_frames: explicit_num_frames,

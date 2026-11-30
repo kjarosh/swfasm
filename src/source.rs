@@ -260,6 +260,32 @@ pub enum Tag {
         depth: u16,
     },
 
+    /// Defines a button (code 34).
+    DefineButton2 {
+        /// The character ID.
+        id: u16,
+
+        /// `TrackAsMenu`.
+        ///
+        /// Defaults to false.
+        #[serde(default)]
+        track_as_menu: bool,
+
+        /// The records of the button.
+        ///
+        /// The list is terminated automatically by the end flag (a 0 byte).
+        records: Vec<ButtonRecord>,
+
+        /// The actions of the button, with their conditions.
+        ///
+        /// `ActionOffset` is written as 0 without actions, and as the offset
+        /// of the first action otherwise. It counts bytes from the start of
+        /// `ActionOffset` and is stored in 16 bits, so actions that start more
+        /// than 65535 bytes into it are an error.
+        #[serde(default)]
+        actions: Vec<ButtonCondAction>,
+    },
+
     /// Defines a sprite (movie clip) with its own timeline (code 39).
     DefineSprite {
         /// The character ID.
@@ -1135,6 +1161,14 @@ pub struct ButtonRecord {
     /// Defaults to the identity matrix. The record always contains a matrix.
     #[serde(default)]
     pub matrix: Matrix,
+
+    /// The color transform (`DefineButton2` only), stored as
+    /// `CXFORMWITHALPHA`.
+    ///
+    /// Records of `DefineButton2` always contain a color transform, so it
+    /// defaults to the identity color transform there.
+    #[serde(default)]
+    pub color_transform: Option<ColorTransform>,
 }
 
 /// A state of a button, with the value of its flag in `BUTTONRECORD`.
@@ -1306,6 +1340,63 @@ pub struct DefineFontInfo {
     /// Their count is not stored: the table takes the rest of the tag.
     #[serde(default)]
     pub codes: Vec<u16>,
+}
+
+/// An action of a button with its conditions (`BUTTONCONDACTION`), in
+/// `DefineButton2`.
+///
+/// `CondActionSize` is written as the size of the record, or 0 for the last
+/// one. It is stored in 16 bits, so records other than the last one that are
+/// larger than 65535 bytes (with more than 65531 bytes of actions) are an
+/// error.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ButtonCondAction {
+    /// The conditions of the action, written as their flags.
+    pub conditions: Vec<ButtonCondition>,
+
+    /// `CondKeyPress`.
+    ///
+    /// It is stored in 7 bits, so values larger than 127 are an error.
+    ///
+    /// Defaults to 0.
+    #[serde(default)]
+    pub key_press: u8,
+
+    /// The AVM1 bytecode, written as is: no End action is appended.
+    pub actions: Data,
+}
+
+/// A condition of a button action, with the value of its flag in the
+/// conditions of `BUTTONCONDACTION`, read as a little-endian `UI16`.
+#[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
+pub enum ButtonCondition {
+    /// `CondIdleToOverUp`.
+    IdleToOverUp = 1 << 0,
+
+    /// `CondOverUpToIdle`.
+    OverUpToIdle = 1 << 1,
+
+    /// `CondOverUpToOverDown`.
+    OverUpToOverDown = 1 << 2,
+
+    /// `CondOverDownToOverUp`.
+    OverDownToOverUp = 1 << 3,
+
+    /// `CondOverDownToOutDown`.
+    OverDownToOutDown = 1 << 4,
+
+    /// `CondOutDownToOverDown`.
+    OutDownToOverDown = 1 << 5,
+
+    /// `CondOutDownToIdle`.
+    OutDownToIdle = 1 << 6,
+
+    /// `CondIdleToOverDown`.
+    IdleToOverDown = 1 << 7,
+
+    /// `CondOverDownToIdle`.
+    OverDownToIdle = 1 << 8,
 }
 
 /// A video stream, from a `DefineVideoStream` tag.
