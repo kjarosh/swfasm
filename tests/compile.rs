@@ -492,6 +492,7 @@ const STRUCTS: &[&str] = &[
     r#"DefineSceneAndFrameLabelData(scenes: [(frame: 0, name: "a"{})])"#,
     r#"DefineBinaryData(id: 1, data: InlineBytes(""){})"#,
     r#"DefineFontName(font: 1, name: "a"{})"#,
+    r#"StartSound2(class_name: "a"{})"#,
     "EnableTelemetry(password_hash: None{})",
 ];
 
@@ -712,6 +713,7 @@ const STRING_FIELDS: &[&str] = &[
     "DefineSceneAndFrameLabelData(frame_labels: [(frame: 0, name: {})])",
     "DefineFontName(font: 1, name: {})",
     r#"DefineFontName(font: 1, name: "", copyright: {})"#,
+    "StartSound2(class_name: {})",
 ];
 
 #[test]
@@ -4089,6 +4091,35 @@ fn define_font_name() {
     assert_eq!(
         compile_tags!(r#"DefineFontName(font: 1, name: "a")"#),
         [0x05, 0x16, 0x01, 0x00, b'a', 0x00, 0x00]
+    );
+}
+
+#[test]
+fn start_sound_2() {
+    assert_eq!(
+        compile_tags!(r#"StartSound2(class_name: "ab", sound_info: (in_point: 0x01020304))"#),
+        [
+            0x48, 0x16, // header: code 89, length 8
+            b'a', b'b', 0x00, // class name
+            0x01, // flags: in point
+            0x04, 0x03, 0x02, 0x01, // in point
+        ]
+    );
+    assert_eq!(
+        compile_tags!(r#"StartSound2(class_name: "a")"#),
+        [
+            0x43, 0x16, // header: code 89, length 3
+            b'a', 0x00, // class name
+            0x00, // flags
+        ]
+    );
+}
+
+#[test]
+fn start_sound_2_errors() {
+    assert_err!(
+        tag_err!(r#"StartSound2(class_name: "a", sound_info: (loop_count: 0))"#),
+        "tag #1: sound_info: loop_count: 0 has to be larger than 1"
     );
 }
 
