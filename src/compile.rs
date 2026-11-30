@@ -398,13 +398,13 @@ fn write_tag(tag: &Tag, swf_version: u8, compiler: &Compiler, output: &mut Vec<u
             over_down_to_over_up,
         } => swf::Tag::DefineButtonSound(Box::new(ButtonSounds {
             id: *button,
-            over_to_up_sound: button::convert_button_sound(over_up_to_idle)
+            over_to_up_sound: button::convert_button_sound(over_up_to_idle.as_ref())
                 .context("over_up_to_idle")?,
-            up_to_over_sound: button::convert_button_sound(idle_to_over_up)
+            up_to_over_sound: button::convert_button_sound(idle_to_over_up.as_ref())
                 .context("idle_to_over_up")?,
-            over_to_down_sound: button::convert_button_sound(over_up_to_over_down)
+            over_to_down_sound: button::convert_button_sound(over_up_to_over_down.as_ref())
                 .context("over_up_to_over_down")?,
-            down_to_over_sound: button::convert_button_sound(over_down_to_over_up)
+            down_to_over_sound: button::convert_button_sound(over_down_to_over_up.as_ref())
                 .context("over_down_to_over_up")?,
         })),
         Tag::SoundStreamHead(head) => {
