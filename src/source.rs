@@ -260,6 +260,10 @@ pub enum Tag {
         depth: u16,
     },
 
+    /// Defines a text made of glyphs of fonts, with colors stored as `RGBA`
+    /// (code 33).
+    DefineText2(DefineText),
+
     /// Defines a button (code 34).
     DefineButton2 {
         /// The character ID.
@@ -1187,7 +1191,7 @@ pub enum ButtonState {
     HitTest = 1 << 3,
 }
 
-/// A text, from a `DefineText` tag.
+/// A text, from a `DefineText` or `DefineText2` tag.
 ///
 /// ```ron
 /// DefineText(
@@ -1225,7 +1229,7 @@ pub struct DefineText {
     pub records: Vec<TextRecord>,
 }
 
-/// A text record (`TEXTRECORD`), in `DefineText`.
+/// A text record (`TEXTRECORD`), in `DefineText` or `DefineText2`.
 ///
 /// The optional fields are written only when set, along with the flags saying
 /// that they are present.
@@ -1239,7 +1243,8 @@ pub struct TextRecord {
     #[serde(default)]
     pub font: Option<u16>,
 
-    /// The color (`TextColor`), stored as `RGB`.
+    /// The color (`TextColor`), stored as `RGB` in `DefineText`, and as
+    /// `RGBA` in `DefineText2`.
     #[serde(default)]
     pub color: Option<Color>,
 

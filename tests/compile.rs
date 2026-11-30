@@ -428,6 +428,7 @@ const STRUCTS: &[&str] = &[
     "PlaceObject2(depth: 1{})",
     r#"PlaceObject2(depth: 1, clip_actions: [(events: [], actions: InlineBytes(""){})])"#,
     "RemoveObject2(depth: 1{})",
+    "DefineText2(id: 1, bounds: (width: 0, height: 0){})",
     "DefineButton2(id: 1, records: []{})",
     r#"DefineButton2(id: 1, records: [], actions: [(conditions: [], actions: InlineBytes(""){})])"#,
     "DefineSprite(id: 1, tags: []{})",
@@ -2469,6 +2470,63 @@ fn define_text_errors() {
     assert_err!(
         tag_err!("DefineText(id: 1, bounds: (width: 0, height: 0), matrix: (scale_x: 16384))"),
         "tag #1: matrix: scale_x: 16384 is out of range"
+    );
+}
+
+#[test]
+fn define_text_2() {
+    assert_eq!(
+        compile_tags!(
+            "DefineText2(
+                id: 1,
+                bounds: (width: 0, height: 0),
+                records: [(color: Rgba(0x33, 0x66, 0x99, 0x80))],
+            )"
+        ),
+        [
+            0x4D, 0x08, // header: code 33, length 13
+            0x01, 0x00, // ID
+            0x00, // bounds: an empty rectangle
+            0x00, // matrix: identity
+            0x00, 0x00, // no bits of glyph indices and advances
+            0x84, // flags: color
+            0x33, 0x66, 0x99, 0x80, // color
+            0x00, // count of glyphs
+            0x00, // the end of the records
+        ]
+    );
+    // Without colors, the body is the same as in DefineText.
+    let text = "(
+        id: 0x1234,
+        bounds: (x: 1, y: -1, width: 1, height: 1),
+        matrix: (translate_x: 1),
+        records: [
+            (
+                font: 0x0102,
+                x_offset: 1,
+                y_offset: -1,
+                height: 2,
+                glyphs: [(index: 1, advance: 1), (index: 2, advance: -1)],
+            ),
+            (),
+        ],
+    )";
+    let mut expected = compile_tags!(format!("DefineText{text}"));
+    expected[..2].copy_from_slice(&[0x5B, 0x08]); // header: code 33, length 27
+    assert_eq!(compile_tags!(format!("DefineText2{text}")), expected);
+}
+
+#[test]
+fn define_text_2_errors() {
+    assert_err!(
+        tag_err!(
+            "DefineText2(
+                id: 1,
+                bounds: (width: 0, height: 0),
+                records: [(), (color: Rgb(0, 0, 0))],
+            )"
+        ),
+        "tag #1: records: record #1: color: the color has no alpha, but is stored as RGBA"
     );
 }
 

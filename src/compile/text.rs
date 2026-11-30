@@ -1,15 +1,15 @@
-//! Converts the `DefineText` tag for the swf crate.
+//! Converts the `DefineText` and `DefineText2` tags for the swf crate.
 //!
 //! The values are checked here, so that errors point to the invalid field.
 
 use super::matrix::convert_matrix;
-use super::{rectangle, rgb, twips, twips_in_bits};
+use super::{rectangle, rgb, rgba, twips, twips_in_bits};
 use crate::source::{DefineText, TextRecord};
 use anyhow::{Context, Result, bail};
 use swf::{GlyphEntry, Text};
 
-/// Converts a `DefineText` tag into an `swf::Text`.
-pub(super) fn convert_define_text(text: &DefineText) -> Result<Text> {
+/// Converts a `DefineText` or `DefineText2` tag into an `swf::Text`.
+pub(super) fn convert_define_text(text: &DefineText, version: u8) -> Result<Text> {
     Ok(Text {
         id: text.id,
         bounds: rectangle(&text.bounds).context("bounds")?,
@@ -19,13 +19,13 @@ pub(super) fn convert_define_text(text: &DefineText) -> Result<Text> {
             .iter()
             .enumerate()
             .map(|(i, record)| {
-                convert_record(record).with_context(|| format!("records: record #{i}"))
+                convert_record(record, version).with_context(|| format!("records: record #{i}"))
             })
             .collect::<Result<_>>()?,
     })
 }
 
-fn convert_record(record: &TextRecord) -> Result<swf::TextRecord> {
+fn convert_record(record: &TextRecord, version: u8) -> Result<swf::TextRecord> {
     // The swf crate writes the flag of the font from `font_id`, and the height
     // whenever it's set.
     match (record.font, record.height) {
@@ -57,7 +57,7 @@ fn convert_record(record: &TextRecord) -> Result<swf::TextRecord> {
         color: record
             .color
             .as_ref()
-            .map(rgb)
+            .map(if version == 1 { rgb } else { rgba })
             .transpose()
             .context("color")?,
         x_offset: record
