@@ -557,6 +557,7 @@ const DATA_FIELDS: &[&str] = &[
     "DefineButton(id: 1, records: [], actions: {})",
     "JpegTables({})",
     "DoAction({})",
+    "SoundStreamBlock({})",
     "DefineBitsJpeg2(id: 1, data: {})",
     "DefineButton2(id: 1, records: [], actions: [(conditions: [], actions: {})])",
     "DoInitAction(sprite: 1, actions: {})",
@@ -696,6 +697,21 @@ fn string_errors() {
             "null-terminated strings must not contain null bytes"
         );
     }
+}
+
+#[test]
+fn sound_stream_block() {
+    assert_eq!(
+        compile_tags!(r#"SoundStreamBlock(InlineBytes("01 02 03"))"#),
+        [
+            0xC3, 0x04, // header: code 19, length 3
+            0x01, 0x02, 0x03, // sound data
+        ]
+    );
+    assert_eq!(
+        compile_tags!(r#"SoundStreamBlock(InlineBytes(""))"#),
+        [0xC0, 0x04]
+    );
 }
 
 #[test]
