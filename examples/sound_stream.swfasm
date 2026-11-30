@@ -1,0 +1,34 @@
+// A sound stream, with its data split into blocks across frames.
+Swf(
+    version: 10,
+    frame_rate: 25,
+    tags: [
+        FileAttributes(),
+
+        // Uncompressed 8-bit mono samples at 11 kHz, 441 in each block.
+        SoundStreamHead2(
+            playback_rate: Khz11,
+            playback_size: Bits8,
+            playback_type: Mono,
+            stream_compression: UncompressedLittleEndian,
+            stream_rate: Khz11,
+            stream_size: Bits8,
+            stream_type: Mono,
+            sample_count: 441,
+        ),
+
+        // Each block is a square wave that alternates between 0x70 and 0x90
+        // every 7 samples.
+        SoundStreamBlock(File("sound_stream_block.bin")),
+        ShowFrame,
+        SoundStreamBlock(File("sound_stream_block.bin")),
+        ShowFrame,
+        SoundStreamBlock(File("sound_stream_block.bin")),
+        ShowFrame,
+        SoundStreamBlock(File("sound_stream_block.bin")),
+        ShowFrame,
+        SoundStreamBlock(File("sound_stream_block.bin")),
+        ShowFrame,
+        End,
+    ],
+)
