@@ -1,0 +1,15 @@
+// The EnableTelemetry tag, with a password hash.
+Swf(
+    version: 10,
+    tags: [
+        FileAttributes(),
+        EnableTelemetry(
+            // The SHA-256 hash of "password", in UTF-8.
+            password_hash: InlineBytes(
+                "5e884898da28047151d0e56f8dc6292773603d0d6aabbdd62a11ef721d1542d8"
+            ),
+        ),
+        ShowFrame,
+        End,
+    ],
+)
