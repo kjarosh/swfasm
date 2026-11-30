@@ -378,6 +378,13 @@ fn write_tag(tag: &Tag, swf_version: u8, compiler: &Compiler, output: &mut Vec<u
                 jpeg_data: &data,
             }
         }
+        Tag::DefineButtonCxform {
+            button,
+            color_transforms,
+        } => swf::Tag::DefineButtonColorTransform(button::convert_define_button_cxform(
+            *button,
+            color_transforms,
+        )?),
         Tag::Protect { password } => swf::Tag::Protect(password.as_ref().map(|s| s.as_swf_str())),
         Tag::RemoveObject2 { depth } => swf::Tag::RemoveObject(RemoveObject {
             depth: *depth,

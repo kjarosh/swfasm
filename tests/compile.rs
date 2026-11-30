@@ -424,6 +424,7 @@ const STRUCTS: &[&str] = &[
     )",
     "DefineFontInfo(font: 1{})",
     r#"DefineBitsJpeg2(id: 1, data: InlineBytes(""){})"#,
+    "DefineButtonCxform(button: 1, color_transforms: []{})",
     r#"Protect(password: "a"{})"#,
     "PlaceObject2(depth: 1{})",
     r#"PlaceObject2(depth: 1, clip_actions: [(events: [], actions: InlineBytes(""){})])"#,
@@ -2259,6 +2260,52 @@ fn define_button_2_errors() {
             &Failing
         ),
         r#"tag #0: actions: action #0: failed to read file "x": no file named x"#
+    );
+}
+
+#[test]
+fn define_button_cxform() {
+    assert_eq!(
+        compile_tags!(
+            "DefineButtonCxform(
+                button: 0x1234,
+                color_transforms: [(red_mult: 0.5), (red_add: -1), ()],
+            )"
+        ),
+        [
+            0xCA, 0x05, // header: code 23, length 10
+            0x34, 0x12, // button ID
+            0x68, 0x80, 0x40, 0x10, 0x00, // multiplication terms 0.5, 1, 1 in 10 bits
+            0x86, 0x00, // addition terms -1, 0, 0 in 1 bit
+            0x00, // identity
+        ]
+    );
+    assert_eq!(
+        compile_tags!("DefineButtonCxform(button: 1, color_transforms: [])"),
+        [0xC2, 0x05, 0x01, 0x00]
+    );
+}
+
+#[test]
+fn define_button_cxform_errors() {
+    let err = |color_transform: &str| {
+        tag_err!(format!(
+            "DefineButtonCxform(button: 1, color_transforms: [(), {color_transform}])"
+        ))
+    };
+    assert_err!(
+        err("(alpha_mult: 0.5)"),
+        "tag #1: color_transforms: color transform #1: DefineButtonCxform cannot encode \
+         non-default alpha terms"
+    );
+    assert_err!(
+        err("(alpha_add: 1)"),
+        "tag #1: color_transforms: color transform #1: DefineButtonCxform cannot encode \
+         non-default alpha terms"
+    );
+    assert_err!(
+        err("(red_mult: 64)"),
+        "tag #1: color_transforms: color transform #1: red_mult: 64 is out of range"
     );
 }
 
