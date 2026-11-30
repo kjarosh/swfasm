@@ -1,0 +1,37 @@
+// A sound started by the name of its class.
+Swf(
+    version: 10,
+    tags: [
+        FileAttributes(action_script_3: true),
+
+        // One second of uncompressed 8-bit mono samples at 5.5 kHz.
+        DefineSound(
+            id: 1,
+            format: UncompressedLittleEndian,
+            rate: Khz5_5,
+            size: Bits8,
+            type: Mono,
+            sample_count: 5512,
+            data: File("define_sound.bin"),
+        ),
+
+        // The class of the sound, linked to it by SymbolClass.
+        DoAbc(Asc(r#"
+            package {
+                import flash.media.Sound;
+                public class Beep extends Sound {}
+            }
+        "#)),
+        SymbolClass([(character: 1, name: "Beep")]),
+        ShowFrame,
+
+        // The sound is started in the second frame, after its class is defined
+        // and linked.
+        StartSound2(
+            class_name: "Beep",
+            sound_info: (sync_no_multiple: true, loop_count: 2),
+        ),
+        ShowFrame,
+        End,
+    ],
+)
