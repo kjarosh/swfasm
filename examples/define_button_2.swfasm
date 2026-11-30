@@ -1,0 +1,62 @@
+// A button with one rectangle in a different color transform in each of its
+// states, and actions with conditions compiled by Rascal.
+Swf(
+    version: 10,
+    tags: [
+        FileAttributes(),
+
+        // A 100x40 pixel gray rectangle.
+        DefineShape(
+            id: 1,
+            bounds: (width: 100, height: 40),
+            shape: (
+                fill_styles: [Solid("#808080")],
+                records: [
+                    StyleChange(fill_style_1: 1),
+                    StraightEdge(dx: 100),
+                    StraightEdge(dy: 40),
+                    StraightEdge(dx: -100),
+                    StraightEdge(dy: -40),
+                ],
+            ),
+        ),
+
+        DefineButton2(
+            id: 2,
+            records: [
+                (states: [Up, HitTest], character: 1, depth: 1),
+                (
+                    states: [Over],
+                    character: 1,
+                    depth: 1,
+                    color_transform: (red_mult: 0.5, green_mult: 0.5, blue_add: 100),
+                ),
+                (
+                    states: [Down],
+                    character: 1,
+                    depth: 1,
+                    color_transform: (red_add: 100, green_mult: 0.5, blue_mult: 0.5),
+                ),
+            ],
+            actions: [
+                (
+                    conditions: [OverDownToOverUp],
+                    actions: Rascal(r#"trace("released");"#),
+                ),
+                (
+                    conditions: [],
+                    key_press: 13,
+                    actions: Rascal(r#"trace("key 13");"#),
+                ),
+            ],
+        ),
+
+        PlaceObject2(
+            depth: 1,
+            character: 2,                      // places the button on the stage
+            matrix: (translate_x: 225, translate_y: 180),
+        ),
+        ShowFrame,
+        End,
+    ],
+)
