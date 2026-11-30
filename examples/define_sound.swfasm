@@ -1,0 +1,23 @@
+// A sound, started in the first frame.
+Swf(
+    version: 10,
+    tags: [
+        FileAttributes(),
+
+        // One second of uncompressed 8-bit mono samples at 5512 Hz: a square
+        // wave that alternates between 0x40 and 0xC0 every 6 samples.
+        DefineSound(
+            id: 1,
+            format: UncompressedLittleEndian,
+            rate: Khz5_5,
+            size: Bits8,
+            type: Mono,
+            sample_count: 5512,
+            data: File("define_sound.bin"),
+        ),
+
+        StartSound(sound: 1, sound_info: (loop_count: 2)),
+        ShowFrame,
+        End,
+    ],
+)
