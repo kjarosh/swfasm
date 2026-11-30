@@ -67,6 +67,12 @@ Swf(
             actions: Rascal(r#"trace("clicked");"#),
         ),
 
+        // Color transforms of the button.
+        DefineButtonCxform(
+            button: 4,
+            color_transforms: [(red_mult: 0.5, green_mult: 0.5, blue_mult: 0.5)],
+        ),
+
         PlaceObject2(
             depth: 1,
             character: 4,                      // places the button on the stage
