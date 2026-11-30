@@ -432,6 +432,7 @@ const STRUCTS: &[&str] = &[
     "DefineText2(id: 1, bounds: (width: 0, height: 0){})",
     "DefineButton2(id: 1, records: []{})",
     r#"DefineButton2(id: 1, records: [], actions: [(conditions: [], actions: InlineBytes(""){})])"#,
+    r#"DefineBitsJpeg3(id: 1, data: InlineBytes(""){})"#,
     "DefineSprite(id: 1, tags: []{})",
     r#"NameCharacter(character: 1, name: "a"{})"#,
     "ProductInfo(
@@ -562,6 +563,8 @@ const DATA_FIELDS: &[&str] = &[
     "SoundStreamBlock({})",
     "DefineBitsJpeg2(id: 1, data: {})",
     "DefineButton2(id: 1, records: [], actions: [(conditions: [], actions: {})])",
+    "DefineBitsJpeg3(id: 1, data: {})",
+    r#"DefineBitsJpeg3(id: 1, data: InlineBytes(""), alpha_data: {})"#,
     "DoInitAction(sprite: 1, actions: {})",
     "VideoFrame(stream: 1, frame: 0, data: {})",
     "DebugId({})",
@@ -2770,6 +2773,39 @@ fn define_bits_jpeg_2() {
     assert_eq!(
         compile_tags!(r#"DefineBitsJpeg2(id: 1, data: InlineBytes(""))"#),
         [0x42, 0x05, 0x01, 0x00]
+    );
+}
+
+#[test]
+fn define_bits_jpeg_3() {
+    assert_eq!(
+        compile_tags!(
+            r#"DefineBitsJpeg3(
+                id: 0x1234,
+                data: InlineBytes("ff d8 ff"),
+                alpha_data: InlineBytes("78 9c"),
+            )"#
+        ),
+        [
+            0xCB, 0x08, // header: code 35, length 11
+            0x34, 0x12, // ID
+            0x03, 0x00, 0x00, 0x00, // offset of the alpha data: 3
+            0xFF, 0xD8, 0xFF, // image
+            0x78, 0x9C, // alpha data
+        ]
+    );
+    assert_eq!(
+        compile_tags!(r#"DefineBitsJpeg3(id: 1, data: InlineBytes("ff d8"))"#),
+        [
+            0xC8, 0x08, // header: code 35, length 8
+            0x01, 0x00, // ID
+            0x02, 0x00, 0x00, 0x00, // offset of the alpha data: 2
+            0xFF, 0xD8, // image
+        ]
+    );
+    assert_eq!(
+        compile_tags!(r#"DefineBitsJpeg3(id: 1, data: InlineBytes(""))"#),
+        [0xC6, 0x08, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00]
     );
 }
 

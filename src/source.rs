@@ -308,6 +308,19 @@ pub enum Tag {
         actions: Vec<ButtonCondAction>,
     },
 
+    /// Defines a character with an image and its alpha data (code 35).
+    DefineBitsJpeg3 {
+        /// The character ID.
+        id: u16,
+
+        /// The image (`ImageData`).
+        data: Data,
+
+        /// The alpha data (`BitmapAlphaData`), written as is after the image.
+        #[serde(default)]
+        alpha_data: Option<Data>,
+    },
+
     /// Defines a sprite (movie clip) with its own timeline (code 39).
     DefineSprite {
         /// The character ID.
