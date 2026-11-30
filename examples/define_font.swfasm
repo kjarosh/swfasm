@@ -1,4 +1,4 @@
-// A font with three glyphs and their codes, shown by a text.
+// A font and static texts made of its glyphs.
 Swf(
     version: 10,
     tags: [
@@ -58,10 +58,35 @@ Swf(
             ],
         ),
 
+        // A text with the glyphs 2, 1 and 0 of the font in half-transparent
+        // red, from DefineText2, which stores colors with alpha.
+        DefineText2(
+            id: 3,
+            bounds: (y: -40, width: 150, height: 40),
+            records: [
+                (
+                    font: 1,
+                    color: "#FF000080",
+                    height: 40,
+                    glyphs: [
+                        (index: 2, advance: 50),
+                        (index: 1, advance: 50),
+                        (index: 0, advance: 50),
+                    ],
+                ),
+            ],
+        ),
+
+        // Places both texts on the stage, one below the other.
         PlaceObject2(
             depth: 1,
-            character: 2,                          // places the text on the stage
+            character: 2,
             matrix: (translate_x: 175, translate_y: 220),
+        ),
+        PlaceObject2(
+            depth: 2,
+            character: 3,
+            matrix: (translate_x: 175, translate_y: 280),
         ),
         ShowFrame,
         End,
