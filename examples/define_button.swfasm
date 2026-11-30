@@ -73,6 +73,25 @@ Swf(
             color_transforms: [(red_mult: 0.5, green_mult: 0.5, blue_mult: 0.5)],
         ),
 
+        // One second of uncompressed 8-bit mono samples at 5.5 kHz.
+        DefineSound(
+            id: 5,
+            format: UncompressedLittleEndian,
+            rate: Khz5_5,
+            size: Bits8,
+            type: Mono,
+            sample_count: 5512,
+            data: File("define_sound.bin"),
+        ),
+
+        // Sounds of the button, when the pointer moves over it and when it's
+        // pressed.
+        DefineButtonSound(
+            button: 4,
+            idle_to_over_up: (sound: 5, sound_info: ()),
+            over_up_to_over_down: (sound: 5, sound_info: (loop_count: 2)),
+        ),
+
         PlaceObject2(
             depth: 1,
             character: 4,                      // places the button on the stage
