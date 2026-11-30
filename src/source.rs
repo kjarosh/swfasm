@@ -185,6 +185,11 @@ pub enum Tag {
     /// (code 13).
     DefineFontInfo(DefineFontInfo),
 
+    /// A block of the sound data of a stream (code 19).
+    ///
+    /// The data is written as is (`StreamSoundData`).
+    SoundStreamBlock(Data),
+
     /// Defines a character with a JPEG image that carries its own encoding
     /// tables (code 21).
     DefineBitsJpeg2 {
