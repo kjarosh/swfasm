@@ -385,6 +385,9 @@ pub enum Tag {
         alpha_data: Option<Data>,
     },
 
+    /// Defines a text field (code 37).
+    DefineEditText(DefineEditText),
+
     /// Defines a sprite (movie clip) with its own timeline (code 39).
     DefineSprite {
         /// The character ID.
@@ -1498,6 +1501,171 @@ pub struct GlyphEntry {
     /// It is stored in twips, so it must be a multiple of 0.05. Values that
     /// are not representable are an error.
     pub advance: f64,
+}
+
+/// A text field, from a `DefineEditText` tag.
+///
+/// The optional fields are written only when set, along with the flags saying
+/// that they are present.
+///
+/// ```ron
+/// DefineEditText(
+///     id: 1,
+///     bounds: (width: 200, height: 30),
+///     border: true,
+///     color: "#0000FFFF",
+///     layout: (align: Center),
+///     variable_name: "text",
+///     initial_text: "Hello!",
+/// )
+/// ```
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DefineEditText {
+    /// The character ID.
+    pub id: u16,
+
+    /// The bounds of the text field (`Bounds`).
+    pub bounds: Rect,
+
+    /// `WordWrap`.
+    #[serde(default)]
+    pub word_wrap: bool,
+
+    /// `Multiline`.
+    #[serde(default)]
+    pub multiline: bool,
+
+    /// `Password`.
+    #[serde(default)]
+    pub password: bool,
+
+    /// `ReadOnly`.
+    #[serde(default)]
+    pub read_only: bool,
+
+    /// `AutoSize`.
+    #[serde(default)]
+    pub auto_size: bool,
+
+    /// `NoSelect`.
+    #[serde(default)]
+    pub no_select: bool,
+
+    /// `Border`.
+    #[serde(default)]
+    pub border: bool,
+
+    /// `WasStatic`.
+    #[serde(default)]
+    pub was_static: bool,
+
+    /// `HTML`.
+    #[serde(default)]
+    pub html: bool,
+
+    /// `UseOutlines`.
+    #[serde(default)]
+    pub use_outlines: bool,
+
+    /// The character ID of the font (`FontID`).
+    ///
+    /// Setting it along with `font_class` is an error.
+    #[serde(default)]
+    pub font: Option<u16>,
+
+    /// The name of the class of the font (`FontClass`).
+    ///
+    /// Setting it along with `font` is an error.
+    #[serde(default)]
+    pub font_class: Option<NullTerminatedSwfString>,
+
+    /// `FontHeight`, in pixels.
+    ///
+    /// It is stored in twips as a 16-bit unsigned number, so it must be a
+    /// multiple of 0.05 between 0 and 3276.75. Values that are not
+    /// representable are an error.
+    ///
+    /// It has no flag, and is present along with `font` or `font_class`. So it
+    /// is an error to set it without them, or to set them without it.
+    #[serde(default)]
+    pub font_height: Option<f64>,
+
+    /// The color (`TextColor`), stored as `RGBA`.
+    #[serde(default)]
+    pub color: Option<Color>,
+
+    /// `MaxLength`.
+    #[serde(default)]
+    pub max_length: Option<u16>,
+
+    /// The layout (`Align`, `LeftMargin`, `RightMargin`, `Indent` and
+    /// `Leading`).
+    #[serde(default)]
+    pub layout: Option<EditTextLayout>,
+
+    /// `VariableName`.
+    ///
+    /// It has no flag, and is always written.
+    ///
+    /// Defaults to an empty name.
+    #[serde(default)]
+    pub variable_name: NullTerminatedSwfString,
+
+    /// `InitialText`.
+    #[serde(default)]
+    pub initial_text: Option<NullTerminatedSwfString>,
+}
+
+/// The layout of a text field, in `DefineEditText`.
+///
+/// Margins are in pixels, stored in twips as 16-bit unsigned numbers, so they
+/// must be multiples of 0.05 between 0 and 3276.75. The indent and leading are
+/// in pixels, stored in twips as 16-bit signed numbers, so they must be
+/// multiples of 0.05 between -1638.4 and 1638.35. Values that are not
+/// representable are an error.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct EditTextLayout {
+    /// `Align`.
+    ///
+    /// Defaults to `Left`.
+    #[serde(default)]
+    pub align: TextAlign,
+
+    /// `LeftMargin`.
+    ///
+    /// Defaults to 0.
+    #[serde(default)]
+    pub left_margin: f64,
+
+    /// `RightMargin`.
+    ///
+    /// Defaults to 0.
+    #[serde(default)]
+    pub right_margin: f64,
+
+    /// `Indent`.
+    ///
+    /// Defaults to 0.
+    #[serde(default)]
+    pub indent: f64,
+
+    /// `Leading`.
+    ///
+    /// Defaults to 0.
+    #[serde(default)]
+    pub leading: f64,
+}
+
+/// An `Align` of a text field, with its value.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Deserialize)]
+pub enum TextAlign {
+    #[default]
+    Left = 0,
+    Right = 1,
+    Center = 2,
+    Justify = 3,
 }
 
 /// Information about a font, from a `DefineFontInfo` or `DefineFontInfo2` tag.

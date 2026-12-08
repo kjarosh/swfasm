@@ -467,6 +467,8 @@ const STRUCTS: &[&str] = &[
     "DefineButton2(id: 1, records: []{})",
     r#"DefineButton2(id: 1, records: [], actions: [(conditions: [], actions: InlineBytes(""){})])"#,
     r#"DefineBitsJpeg3(id: 1, data: InlineBytes(""){})"#,
+    "DefineEditText(id: 1, bounds: (width: 0, height: 0){})",
+    "DefineEditText(id: 1, bounds: (width: 0, height: 0), layout: (align: Left{}))",
     "DefineSprite(id: 1, tags: []{})",
     r#"NameCharacter(character: 1, name: "a"{})"#,
     "ProductInfo(
@@ -3037,6 +3039,241 @@ fn define_text_2_errors() {
         ),
         "tag #1: records: record #1: color: the color has no alpha, but is stored as RGBA"
     );
+}
+
+#[test]
+fn define_edit_text() {
+    assert_eq!(
+        compile_tags!("DefineEditText(id: 0x1234, bounds: (width: 0, height: 0))"),
+        [
+            0x46, 0x09, // header: code 37, length 6
+            0x34, 0x12, // ID
+            0x00, // bounds: an empty rectangle
+            0x00, 0x00, // no flags
+            0x00, // variable name
+        ]
+    );
+    assert_eq!(
+        compile_tags!(
+            r#"DefineEditText(
+                id: 0x1234,
+                bounds: (x: 1, y: -1, width: 1, height: 1),
+                font: 0x0102,
+                font_height: 2,
+                color: Rgba(0x33, 0x66, 0x99, 0x80),
+                max_length: 0x0304,
+                layout: (
+                    align: Center,
+                    left_margin: 1,
+                    right_margin: 2,
+                    indent: -1,
+                    leading: -2,
+                ),
+                variable_name: "ab",
+                initial_text: "cde",
+            )"#
+        ),
+        [
+            0x63, 0x09, // header: code 37, length 35
+            0x34, 0x12, // ID
+            0x39, 0x45, 0x1B, 0x00, 0x00, // bounds: 20, 40, -20, 0 twips in 7 bits
+            // Flags: text, text color, max length, font; layout.
+            0x87, 0x20, //
+            0x02, 0x01, // font ID
+            0x28, 0x00, // font height: 40 twips
+            0x33, 0x66, 0x99, 0x80, // color
+            0x04, 0x03, // max length
+            0x02, // align
+            0x14, 0x00, // left margin: 20 twips
+            0x28, 0x00, // right margin: 40 twips
+            0xEC, 0xFF, // indent: -20 twips
+            0xD8, 0xFF, // leading: -40 twips
+            b'a', b'b', 0x00, // variable name
+            b'c', b'd', b'e', 0x00, // initial text
+        ]
+    );
+    // A font class instead of a font.
+    assert_eq!(
+        compile_tags!(
+            r#"DefineEditText(
+                id: 1,
+                bounds: (width: 0, height: 0),
+                font_class: "ab",
+                font_height: 3276.75,
+            )"#
+        ),
+        [
+            0x4B, 0x09, // header: code 37, length 11
+            0x01, 0x00, // ID
+            0x00, // bounds: an empty rectangle
+            0x00, 0x80, // flags: font class
+            b'a', b'b', 0x00, // font class
+            0xFF, 0xFF, // font height: 65535 twips
+            0x00, // variable name
+        ]
+    );
+    // Optional fields are written when set, even if empty or 0.
+    assert_eq!(
+        compile_tags!(
+            r#"DefineEditText(
+                id: 1,
+                bounds: (width: 0, height: 0),
+                font: 0,
+                font_height: 0,
+                max_length: 0,
+                layout: (),
+                initial_text: "",
+            )"#
+        ),
+        [
+            0x56, 0x09, // header: code 37, length 22
+            0x01, 0x00, // ID
+            0x00, // bounds: an empty rectangle
+            0x83, 0x20, // flags: text, max length, font; layout
+            0x00, 0x00, // font ID
+            0x00, 0x00, // font height
+            0x00, 0x00, // max length
+            0x00, // align
+            0x00, 0x00, 0x00, 0x00, // margins
+            0x00, 0x00, 0x00, 0x00, // indent, leading
+            0x00, // variable name
+            0x00, // initial text
+        ]
+    );
+}
+
+#[test]
+fn define_edit_text_flags() {
+    for (field, flags) in [
+        ("word_wrap", [0x40, 0x00]),
+        ("multiline", [0x20, 0x00]),
+        ("password", [0x10, 0x00]),
+        ("read_only", [0x08, 0x00]),
+        ("auto_size", [0x00, 0x40]),
+        ("no_select", [0x00, 0x10]),
+        ("border", [0x00, 0x08]),
+        ("was_static", [0x00, 0x04]),
+        ("html", [0x00, 0x02]),
+        ("use_outlines", [0x00, 0x01]),
+    ] {
+        assert_eq!(
+            compile_tags!(format!(
+                "DefineEditText(id: 1, bounds: (width: 0, height: 0), {field}: true)"
+            )),
+            [
+                0x46, 0x09, // header: code 37, length 6
+                0x01, 0x00, // ID
+                0x00, // bounds: an empty rectangle
+                flags[0], flags[1], //
+                0x00,     // variable name
+            ],
+            "{field}"
+        );
+    }
+}
+
+#[test]
+fn define_edit_text_layout() {
+    let layout = |layout: &str| {
+        format!("DefineEditText(id: 1, bounds: (width: 0, height: 0), layout: ({layout}))")
+    };
+    for (align, value) in [("Left", 0), ("Right", 1), ("Center", 2), ("Justify", 3)] {
+        assert_eq!(
+            compile_tags!(layout(&format!("align: {align}"))),
+            [
+                0x4F, 0x09, // header: code 37, length 15
+                0x01, 0x00, // ID
+                0x00, // bounds: an empty rectangle
+                0x00, 0x20,  // flags: layout
+                value, // align
+                0x00, 0x00, 0x00, 0x00, // margins
+                0x00, 0x00, 0x00, 0x00, // indent, leading
+                0x00, // variable name
+            ],
+            "{align}"
+        );
+    }
+    // The extremes of the ranges.
+    assert_eq!(
+        compile_tags!(layout(
+            "left_margin: 3276.75, right_margin: 0, indent: -1638.4, leading: 1638.35"
+        )),
+        [
+            0x4F, 0x09, // header: code 37, length 15
+            0x01, 0x00, // ID
+            0x00, // bounds: an empty rectangle
+            0x00, 0x20, // flags: layout
+            0x00, // align
+            0xFF, 0xFF, // left margin: 65535 twips
+            0x00, 0x00, // right margin
+            0x00, 0x80, // indent: -32768 twips
+            0xFF, 0x7F, // leading: 32767 twips
+            0x00, // variable name
+        ]
+    );
+}
+
+#[test]
+fn define_edit_text_errors() {
+    let edit_text_err = |fields: &str| {
+        tag_err!(format!(
+            "DefineEditText(id: 1, bounds: (width: 0, height: 0), {fields})"
+        ))
+    };
+    assert_err!(
+        tag_err!("DefineEditText(id: 1, bounds: (width: 0.01, height: 0))"),
+        "tag #1: bounds: width: 0.01px is not a whole number of twips"
+    );
+    assert_err!(
+        edit_text_err(r#"font: 1, font_class: "a", font_height: 1"#),
+        "tag #1: font_class: can't be written along with font"
+    );
+    assert_err!(
+        edit_text_err("font: 1"),
+        "tag #1: font_height: required when font or font_class is set"
+    );
+    assert_err!(
+        edit_text_err(r#"font_class: "a""#),
+        "tag #1: font_height: required when font or font_class is set"
+    );
+    assert_err!(
+        edit_text_err("font_height: 1"),
+        "tag #1: font_height: can only be set along with font or font_class"
+    );
+    assert_err!(
+        edit_text_err("font: 1, font_height: 3276.8"),
+        "tag #1: font_height: 3276.8px is out of range"
+    );
+    assert_err!(
+        edit_text_err("font: 1, font_height: -0.05"),
+        "tag #1: font_height: -0.05px is out of range"
+    );
+    assert_err!(
+        edit_text_err("color: Rgb(0, 0, 0)"),
+        "tag #1: color: the color has no alpha, but is stored as RGBA"
+    );
+    assert_err!(
+        edit_text_err("layout: (left_margin: 3276.8)"),
+        "tag #1: layout: left_margin: 3276.8px is out of range"
+    );
+    assert_err!(
+        edit_text_err("layout: (right_margin: -0.05)"),
+        "tag #1: layout: right_margin: -0.05px is out of range"
+    );
+    assert_err!(
+        edit_text_err("layout: (indent: 1638.4)"),
+        "tag #1: layout: indent: 1638.4px is out of range"
+    );
+    assert_err!(
+        edit_text_err("layout: (leading: -1638.45)"),
+        "tag #1: layout: leading: -1638.45px is out of range"
+    );
+    for field in ["font_class", "variable_name", "initial_text"] {
+        assert_err!(
+            edit_text_err(&format!(r#"{field}: "a\0b""#)),
+            "null-terminated strings must not contain null bytes"
+        );
+    }
 }
 
 #[test]

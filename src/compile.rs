@@ -491,6 +491,9 @@ fn write_tag(tag: &Tag, swf_version: u8, compiler: &Compiler, output: &mut Vec<u
                 alpha_data: alpha_data.as_deref().unwrap_or_default(),
             })
         }
+        Tag::DefineEditText(edit_text) => {
+            swf::Tag::DefineEditText(Box::new(text::convert_define_edit_text(edit_text)?))
+        }
         Tag::DefineSprite {
             id,
             num_frames: explicit_num_frames,
