@@ -1,0 +1,56 @@
+// Text fields.
+Swf(
+    version: 10,
+    tags: [
+        FileAttributes(),
+        SetBackgroundColor("#FFFFFF"),
+
+        // A blue text.
+        DefineEditText(
+            id: 1,
+            bounds: (width: 200, height: 25),
+            border: true,
+            color: "#0000FFFF",                    // with alpha
+            max_length: 20,
+            variable_name: "text",
+            initial_text: "Hello!",
+        ),
+
+        // A centered HTML text with margins.
+        DefineEditText(
+            id: 2,
+            bounds: (width: 200, height: 100),
+            word_wrap: true,
+            multiline: true,
+            read_only: true,
+            border: true,
+            html: true,
+            layout: (
+                align: Center,
+                left_margin: 10,                   // in pixels
+                right_margin: 10,
+                leading: 2,
+            ),
+            initial_text: "<b>Bold</b> and <i>italic</i>.<br>Another line.",
+        ),
+
+        // A text with a font, which has a name and an empty glyph.
+        DefineFont(id: 3, glyphs: [()]),
+        DefineFontInfo(font: 3, name: "_typewriter", codes: [32]),
+        DefineEditText(
+            id: 4,
+            bounds: (width: 200, height: 30),
+            read_only: true,
+            no_select: true,
+            font: 3,
+            font_height: 20,                       // in pixels
+            initial_text: "Typewriter",
+        ),
+
+        PlaceObject2(depth: 1, character: 1, matrix: (translate_x: 175, translate_y: 50)),
+        PlaceObject2(depth: 2, character: 2, matrix: (translate_x: 175, translate_y: 125)),
+        PlaceObject2(depth: 3, character: 4, matrix: (translate_x: 175, translate_y: 275)),
+        ShowFrame,
+        End,
+    ],
+)
