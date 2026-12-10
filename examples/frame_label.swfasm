@@ -16,7 +16,7 @@ Swf(
         // Frame 3
         FrameLabel(
             label: "end",
-            anchor: true,       // a named anchor, from SWF 6, default false
+            anchor: true,       // a named anchor, default false
         ),
         DoAction(Rascal(r#"trace("reached " + _currentframe);"#)),
         ShowFrame,

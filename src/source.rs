@@ -1842,8 +1842,7 @@ pub struct FrameLabel {
 
     /// Whether the label is a named anchor.
     ///
-    /// It is written as a byte of 1 after the label. Setting it before SWF 6 is
-    /// an error.
+    /// It is written as a byte of 1 after the label.
     ///
     /// Defaults to false, in which case the byte is not written.
     pub anchor: bool,

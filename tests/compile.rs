@@ -3401,9 +3401,9 @@ fn frame_label() {
         compile_tags!(r#"FrameLabel(label: "start", anchor: false)"#),
         compile_tags!(r#"FrameLabel("start")"#)
     );
-    // The anchor flag is written from SWF 6.
+    // The anchor flag is written in any SWF version.
     assert_eq!(
-        compile_tags!(r#"FrameLabel(label: "a", anchor: true)"#, version: 6),
+        compile_tags!(r#"FrameLabel(label: "a", anchor: true)"#, version: 5),
         [
             0xC3, 0x0A, // header
             0x61, 0x00, // label
@@ -3454,18 +3454,6 @@ fn frame_label() {
 
 #[test]
 fn frame_label_errors() {
-    assert_err!(
-        tag_err!(r#"FrameLabel(label: "a", anchor: true)"#, version: 5),
-        "tag #1: anchor: named anchors are not supported before SWF 6"
-    );
-    // The version of the SWF applies in sprites too.
-    assert_err!(
-        tag_err!(
-            r#"DefineSprite(id: 1, tags: [FrameLabel(label: "a", anchor: true)])"#,
-            version: 5
-        ),
-        "tag #1: tag #0: anchor: named anchors are not supported before SWF 6"
-    );
     assert_err!(tag_err!("FrameLabel(1)"), "Expected a label or a struct");
     assert_err!(tag_err!("FrameLabel()"), "Expected a label or a struct");
 }
