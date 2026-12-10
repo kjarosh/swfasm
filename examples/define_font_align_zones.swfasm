@@ -1,0 +1,56 @@
+// A font with the alignment zones of its glyph.
+Swf(
+    version: 10,
+    tags: [
+        FileAttributes(),
+        SetBackgroundColor("#FFFFFF"),
+
+        DefineFont(
+            id: 1,
+            glyphs: [
+                // A square.
+                (records: [
+                    StyleChange(move_to: (x: 0, y: -40), fill_style_1: 1),
+                    StraightEdge(dx: 40),
+                    StraightEdge(dy: 40),
+                    StraightEdge(dx: -40),
+                    StraightEdge(dy: -40),
+                ]),
+            ],
+        ),
+        DefineFontAlignZones(
+            font: 1,
+            csm_table_hint: Medium,
+            zones: [                               // one per glyph
+                (
+                    // Stored as 16-bit floating point numbers.
+                    data: [
+                        (coordinate: 0, range: 0.5),
+                        (coordinate: 0, range: 0.5),
+                    ],
+                    mask_y: true,
+                ),
+            ],
+        ),
+
+        DefineText(
+            id: 2,
+            bounds: (y: -40, width: 100, height: 40),
+            records: [
+                (
+                    font: 1,
+                    color: "#0000FF",
+                    height: 40,
+                    glyphs: [(index: 0, advance: 50), (index: 0, advance: 50)],
+                ),
+            ],
+        ),
+        PlaceObject2(
+            depth: 1,
+            character: 2,
+            matrix: (translate_x: 225, translate_y: 220),
+        ),
+        ShowFrame,
+        End,
+    ],
+)
