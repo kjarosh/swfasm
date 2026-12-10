@@ -622,14 +622,9 @@ const DATA_FIELDS: &[&str] = &[
 #[test]
 fn data_from_file() {
     // Data from a file is written like the same data inline. The path is 16
-    // bytes long, as `DebugId` takes exactly 16 bytes, or 32 bytes for
-    // `EnableTelemetry`, which takes exactly 32.
+    // bytes long, as `DebugId` takes exactly 16 bytes.
     for field in DATA_FIELDS {
-        let path = if field.starts_with("EnableTelemetry") {
-            "0123456789abcdef0123456789abcdef"
-        } else {
-            "0123456789abcdef"
-        };
+        let path = "0123456789abcdef";
         let hex: String = path.bytes().map(|byte| format!("{byte:02x}")).collect();
         assert_eq!(
             compile_tags!(
@@ -4171,24 +4166,15 @@ fn enable_telemetry() {
             0x00, 0x00, // reserved
         ]
     );
-}
-
-#[test]
-fn enable_telemetry_errors() {
-    let err = |hash: &str| {
-        tag_err!(format!(
-            r#"EnableTelemetry(password_hash: InlineBytes("{hash}"))"#
-        ))
-    };
-    assert_err!(
-        err(&"00".repeat(31)),
-        "tag #1: password_hash: expected 32 bytes, got 31"
+    // The hash is written as is, whatever its length.
+    assert_eq!(
+        compile_tags!(r#"EnableTelemetry(password_hash: InlineBytes("01 02 03"))"#),
+        [
+            0x45, 0x17, // header: code 93, length 5
+            0x00, 0x00, // reserved
+            0x01, 0x02, 0x03, // password hash
+        ]
     );
-    assert_err!(
-        err(&"00".repeat(33)),
-        "tag #1: password_hash: expected 32 bytes, got 33"
-    );
-    assert_err!(err(""), "tag #1: password_hash: expected 32 bytes, got 0");
 }
 
 #[test]

@@ -664,8 +664,7 @@ pub enum Tag {
         /// The password hash (`PasswordHash`), written after two reserved
         /// zero bytes.
         ///
-        /// It must be exactly 32 bytes long. Without it, the tag has only the
-        /// reserved bytes.
+        /// Without it, the tag has only the reserved bytes.
         #[serde(default)]
         password_hash: Option<Data>,
     },
