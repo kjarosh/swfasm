@@ -659,6 +659,30 @@ pub enum Tag {
         sound_info: SoundInfo,
     },
 
+    /// Defines a character with an image, its alpha data and a deblocking
+    /// parameter (code 90).
+    DefineBitsJpeg4 {
+        /// The character ID.
+        id: u16,
+
+        /// The deblocking parameter (`DeblockParam`).
+        ///
+        /// It is stored as an 8.8 fixed point number, so it must be a multiple
+        /// of 1/256 between -128 and 127.99609375. Values that are not
+        /// representable are an error.
+        ///
+        /// Defaults to 0.
+        #[serde(default)]
+        deblock_param: f64,
+
+        /// The image (`ImageData`).
+        data: Data,
+
+        /// The alpha data (`BitmapAlphaData`), written as is after the image.
+        #[serde(default)]
+        alpha_data: Option<Data>,
+    },
+
     /// Enables telemetry (code 93).
     EnableTelemetry {
         /// The password hash (`PasswordHash`), written after two reserved

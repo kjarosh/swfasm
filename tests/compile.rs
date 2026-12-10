@@ -495,6 +495,7 @@ const STRUCTS: &[&str] = &[
     r#"DefineBinaryData(id: 1, data: InlineBytes(""){})"#,
     r#"DefineFontName(font: 1, name: "a"{})"#,
     r#"StartSound2(class_name: "a"{})"#,
+    r#"DefineBitsJpeg4(id: 1, data: InlineBytes(""){})"#,
     "EnableTelemetry(password_hash: None{})",
 ];
 
@@ -616,6 +617,8 @@ const DATA_FIELDS: &[&str] = &[
     "Metadata({})",
     "DoAbc2(data: {})",
     "DefineBinaryData(id: 1, data: {})",
+    "DefineBitsJpeg4(id: 1, data: {})",
+    r#"DefineBitsJpeg4(id: 1, data: InlineBytes(""), alpha_data: {})"#,
     "EnableTelemetry(password_hash: {})",
 ];
 
@@ -3158,6 +3161,50 @@ fn define_bits_jpeg_3() {
     assert_eq!(
         compile_tags!(r#"DefineBitsJpeg3(id: 1, data: InlineBytes(""))"#),
         [0xC6, 0x08, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00]
+    );
+}
+
+#[test]
+fn define_bits_jpeg_4() {
+    assert_eq!(
+        compile_tags!(
+            r#"DefineBitsJpeg4(
+                id: 0x1234,
+                deblock_param: 1.5,
+                data: InlineBytes("ff d8 ff"),
+                alpha_data: InlineBytes("78 9c"),
+            )"#
+        ),
+        [
+            0x8D, 0x16, // header: code 90, length 13
+            0x34, 0x12, // ID
+            0x03, 0x00, 0x00, 0x00, // offset of the alpha data: 3
+            0x80, 0x01, // deblocking parameter
+            0xFF, 0xD8, 0xFF, // image
+            0x78, 0x9C, // alpha data
+        ]
+    );
+    assert_eq!(
+        compile_tags!(r#"DefineBitsJpeg4(id: 1, data: InlineBytes("ff d8"))"#),
+        [
+            0x8A, 0x16, // header: code 90, length 10
+            0x01, 0x00, // ID
+            0x02, 0x00, 0x00, 0x00, // offset of the alpha data: 2
+            0x00, 0x00, // deblocking parameter
+            0xFF, 0xD8, // image
+        ]
+    );
+}
+
+#[test]
+fn define_bits_jpeg_4_errors() {
+    assert_err!(
+        tag_err!(r#"DefineBitsJpeg4(id: 1, deblock_param: 0.001, data: InlineBytes(""))"#),
+        "tag #1: deblock_param: 0.001 is not representable as an 8.8 fixed point number"
+    );
+    assert_err!(
+        tag_err!(r#"DefineBitsJpeg4(id: 1, deblock_param: 128, data: InlineBytes(""))"#),
+        "tag #1: deblock_param: 128 is not representable as an 8.8 fixed point number"
     );
 }
 
