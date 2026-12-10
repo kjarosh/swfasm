@@ -457,6 +457,28 @@ pub enum Tag {
     /// ```
     ExportAssets(Vec<ExportedAsset>),
 
+    /// Imports characters exported by another SWF (code 57).
+    ///
+    /// The count of assets is stored in 16 bits, so more than 65535 assets are
+    /// an error.
+    ///
+    /// ```ron
+    /// ImportAssets(
+    ///     url: "assets.swf",
+    ///     assets: [
+    ///         (character: 1, name: "clip"),
+    ///         (character: 2, name: "data"),
+    ///     ],
+    /// ),
+    /// ```
+    ImportAssets {
+        /// The URL of the other SWF (`URL`).
+        url: NullTerminatedSwfString,
+
+        /// The imported characters.
+        assets: Vec<ImportedAsset>,
+    },
+
     /// Enables debugging (code 58).
     EnableDebugger {
         /// The password (`Password`).
@@ -535,6 +557,18 @@ pub enum Tag {
         /// Requests hardware acceleration.
         #[serde(default)]
         use_direct_blit: bool,
+    },
+
+    /// Imports characters exported by another SWF (code 71).
+    ///
+    /// It's written like `ImportAssets`, with two reserved bytes, 1 and 0,
+    /// after the URL.
+    ImportAssets2 {
+        /// The URL of the other SWF (`URL`).
+        url: NullTerminatedSwfString,
+
+        /// The imported characters.
+        assets: Vec<ImportedAsset>,
     },
 
     /// An ABC file (code 72).
@@ -1940,6 +1974,17 @@ pub struct ExportedAsset {
     pub character: u16,
 
     /// The name to export the character under.
+    pub name: NullTerminatedSwfString,
+}
+
+/// A character imported by a name, in `ImportAssets` and `ImportAssets2`.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ImportedAsset {
+    /// The ID to give to the character.
+    pub character: u16,
+
+    /// The name that the character is exported under.
     pub name: NullTerminatedSwfString,
 }
 

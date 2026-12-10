@@ -11,7 +11,7 @@ mod text;
 mod video;
 
 use crate::files::{FileProvider, NoFiles};
-use crate::source::{Color, Data, GridFit, NamedFrame, Rect, Swf, Tag};
+use crate::source::{Color, Data, GridFit, ImportedAsset, NamedFrame, Rect, Swf, Tag};
 use anyhow::{Context, Result, anyhow, bail};
 use place_object::PlaceObjectData;
 use ron::extensions::Extensions;
@@ -240,6 +240,19 @@ fn frame_label_data(frames: &[NamedFrame]) -> Vec<FrameLabelData<'_>> {
         .map(|frame| FrameLabelData {
             frame_num: frame.frame,
             label: frame.name.as_swf_str(),
+        })
+        .collect()
+}
+
+/// Converts imported assets for the swf crate.
+// TODO Maybe add support to the swf crate? It can't write a count that doesn't
+// match the assets.
+fn imported_assets(assets: &[ImportedAsset]) -> Vec<ExportedAsset<'_>> {
+    assets
+        .iter()
+        .map(|asset| ExportedAsset {
+            id: asset.character,
+            name: asset.name.as_swf_str(),
         })
         .collect()
 }
@@ -544,6 +557,10 @@ fn write_tag(tag: &Tag, swf_version: u8, compiler: &Compiler, output: &mut Vec<u
                 .collect();
             swf::Tag::ExportAssets(assets)
         }
+        Tag::ImportAssets { url, assets } => swf::Tag::ImportAssets {
+            url: url.as_swf_str(),
+            imports: imported_assets(assets),
+        },
         Tag::EnableDebugger { password } => swf::Tag::EnableDebugger(password.as_swf_str()),
         Tag::DoInitAction { sprite, actions } => {
             data = read_data(actions, swf_version, compiler)?;
@@ -576,6 +593,12 @@ fn write_tag(tag: &Tag, swf_version: u8, compiler: &Compiler, output: &mut Vec<u
         Tag::SetTabIndex { depth, tab_index } => swf::Tag::SetTabIndex {
             depth: *depth,
             tab_index: *tab_index,
+        },
+        // TODO Maybe add support to the swf crate? It always writes the reserved
+        // bytes as 1 and 0.
+        Tag::ImportAssets2 { url, assets } => swf::Tag::ImportAssets2 {
+            url: url.as_swf_str(),
+            imports: imported_assets(assets),
         },
         Tag::DoAbc(abc) => {
             data = read_data(abc, swf_version, compiler)?;
