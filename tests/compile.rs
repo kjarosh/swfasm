@@ -480,6 +480,9 @@ const STRUCTS: &[&str] = &[
         compilation_date: 0{}
     )",
     r#"FrameLabel(label: "a"{})"#,
+    "DefineFont2(id: 1, layout: (){})",
+    "DefineFont2(id: 1, layout: (ascent: 0{}))",
+    "DefineFont2(id: 1, layout: (kerning: [(left_code: 0, right_code: 0, adjustment: 0{})]))",
     r#"ExportAssets([(character: 1, name: "a"{})])"#,
     r#"ImportAssets(url: "a", assets: []{})"#,
     r#"ImportAssets(url: "a", assets: [(character: 1, name: "a"{})])"#,
@@ -3442,6 +3445,282 @@ fn define_font_info_2_languages() {
             "language: {language}"
         );
     }
+}
+
+#[test]
+fn define_font_2() {
+    assert_eq!(
+        compile_tags!(
+            r#"DefineFont2(
+                id: 0x1234,
+                shift_jis: true,
+                small_text: true,
+                ansi: true,
+                italic: true,
+                bold: true,
+                language: Korean,
+                name: "ab",
+                glyphs: [
+                    (records: [
+                        StyleChange(move_to: (x: 1, y: -1), fill_style_0: 1),
+                        StraightEdge(dx: 1),
+                    ]),
+                    (),
+                ],
+                codes: [0x41, 0x2000],
+                layout: (
+                    ascent: 0x0102,
+                    descent: 0x0304,
+                    leading: -2,
+                    advances: [0x0506, 0x7FFF],
+                    bounds: [(x: 1, y: -1, width: 1, height: 1), (width: 0, height: 0)],
+                    kerning: [(left_code: 0x41, right_code: 0x2000, adjustment: -3)],
+                ),
+            )"#
+        ),
+        [
+            0x34, 0x0C, // header: code 48, length 52
+            0x34, 0x12, // ID
+            0xF7, // flags: layout, Shift-JIS, small text, ANSI, wide codes, italic, bold
+            0x03, // language
+            0x02, 0x61, 0x62, // name
+            0x02, 0x00, // count of glyphs
+            0x06, 0x00, 0x0D, 0x00, // offsets: 6, 13
+            0x0F, 0x00, // offset of the code table: 15
+            // 1 bit of fill style indices, no bits of line style indices,
+            // style change: move to 20, -20 twips in 6 bits, fill style 0 (24
+            // bits), horizontal edge: 20 twips in 6 bits (14 bits), and the
+            // end (6 bits).
+            0x10, 0x0C, 0xCA, 0x59, 0xD0, 0x50, 0x00, //
+            0x10, 0x00, // an empty glyph: bits of style indices, the end
+            0x41, 0x00, 0x00, 0x20, // codes
+            0x02, 0x01, // ascent
+            0x04, 0x03, // descent
+            0xFE, 0xFF, // leading
+            0x06, 0x05, 0xFF, 0x7F, // advances
+            // Bounds: 20, 40, -20, 0 twips in 7 bits, and an empty rectangle in
+            // 0 bits.
+            0x39, 0x45, 0x1B, 0x00, 0x00, 0x00, //
+            0x01, 0x00, // count of kerning records
+            0x41, 0x00, 0x00, 0x20, 0xFD, 0xFF, // kerning record
+        ]
+    );
+    // Codes in 8 bits, without a layout.
+    assert_eq!(
+        compile_tags!("DefineFont2(id: 1, wide_codes: false, glyphs: [()], codes: [0xFF])"),
+        [
+            0x0E, 0x0C, // header: code 48, length 14
+            0x01, 0x00, // ID
+            0x00, // flags
+            0x00, // language
+            0x00, // name
+            0x01, 0x00, // count of glyphs
+            0x04, 0x00, // offset: 4
+            0x06, 0x00, // offset of the code table: 6
+            0x10, 0x00, // an empty glyph
+            0xFF, // code
+        ]
+    );
+    // A font without glyphs has no offset table nor code table.
+    assert_eq!(
+        compile_tags!("DefineFont2(id: 1, layout: ())"),
+        [
+            0x11, 0x0C, // header: code 48, length 17
+            0x01, 0x00, // ID
+            0x84, // flags: layout, wide codes
+            0x00, // language
+            0x00, // name
+            0x00, 0x00, // count of glyphs
+            0x02, 0x00, // offset of the code table: 2
+            0x00, 0x00, 0x00, 0x00, 0x00, 0x00, // ascent, descent, leading
+            0x00, 0x00, // count of kerning records
+        ]
+    );
+}
+
+#[test]
+fn define_font_2_languages() {
+    for (language, code) in [
+        ("None", 0),
+        ("Latin", 1),
+        ("Japanese", 2),
+        ("Korean", 3),
+        ("SimplifiedChinese", 4),
+        ("TraditionalChinese", 5),
+    ] {
+        assert_eq!(
+            compile_tags!(format!(
+                "DefineFont2(id: 1, language: {language}, glyphs: [()], codes: [0])"
+            )),
+            [
+                0x0F, 0x0C, // header: code 48, length 15
+                0x01, 0x00, // ID
+                0x04, // flags: wide codes
+                code, // language
+                0x00, // name
+                0x01, 0x00, // count of glyphs
+                0x04, 0x00, // offset: 4
+                0x06, 0x00, // offset of the code table: 6
+                0x10, 0x00, // an empty glyph
+                0x00, 0x00, // code
+            ],
+            "language: {language}"
+        );
+    }
+}
+
+#[test]
+fn define_font_2_wide_offsets() {
+    assert_eq!(
+        compile_tags!("DefineFont2(id: 1, wide_offsets: true, glyphs: [()], codes: [0x41])"),
+        [
+            0x13, 0x0C, // header: code 48, length 19
+            0x01, 0x00, // ID
+            0x0C, // flags: wide offsets, wide codes
+            0x00, // language
+            0x00, // name
+            0x01, 0x00, // count of glyphs
+            0x08, 0x00, 0x00, 0x00, // offset: 8
+            0x0A, 0x00, 0x00, 0x00, // offset of the code table: 10
+            0x10, 0x00, // an empty glyph
+            0x41, 0x00, // code
+        ]
+    );
+    assert_eq!(
+        compile_tags!("DefineFont2(id: 1, wide_offsets: true, layout: ())"),
+        [
+            0x13, 0x0C, // header: code 48, length 19
+            0x01, 0x00, // ID
+            0x8C, // flags: layout, wide offsets, wide codes
+            0x00, // language
+            0x00, // name
+            0x00, 0x00, // count of glyphs
+            0x04, 0x00, 0x00, 0x00, // offset of the code table: 4
+            0x00, 0x00, 0x00, 0x00, 0x00, 0x00, // ascent, descent, leading
+            0x00, 0x00, // count of kerning records
+        ]
+    );
+}
+
+#[test]
+fn define_font_2_max_offset() {
+    // Each empty glyph takes 2 bytes, 2 bytes in the offset table and 2 bytes
+    // in the code table. The offset table is followed by 2 bytes of the offset
+    // of the code table, so with 16383 glyphs, the code table starts at 65534.
+    let font = |count: usize, wide_offsets: bool| {
+        format!(
+            "DefineFont2(id: 1, wide_offsets: {wide_offsets}, glyphs: [{}], codes: [{}])",
+            "(),".repeat(count),
+            "0,".repeat(count)
+        )
+    };
+    let mut expected = vec![0x3F, 0x0C, 0x03, 0x80, 0x01, 0x00]; // long header
+    expected.extend([0x01, 0x00, 0x04, 0x00, 0x00, 0xFF, 0x3F]); // ID to the count
+    expected.extend((0..16383u16).flat_map(|i| (0x8000 + i * 2).to_le_bytes()));
+    expected.extend([0xFE, 0xFF]); // offset of the code table
+    expected.extend([0x10, 0x00].repeat(16383));
+    expected.extend([0x00, 0x00].repeat(16383));
+    assert_eq!(compile_tags!(font(16383, false)), expected);
+
+    // With one more, the offsets don't fit in 16 bits.
+    assert_err!(
+        tag_err!(font(16384, false)),
+        "tag #1: wide_offsets: must be true, as the offsets do not fit in 16 bits"
+    );
+    let mut expected = vec![0x3F, 0x0C, 0x0B, 0x00, 0x02, 0x00]; // long header
+    expected.extend([0x01, 0x00, 0x0C, 0x00, 0x00, 0x00, 0x40]); // ID to the count
+    expected.extend((0..16384u32).flat_map(|i| (65540 + i * 2).to_le_bytes()));
+    expected.extend(98308u32.to_le_bytes()); // offset of the code table
+    expected.extend([0x10, 0x00].repeat(16384));
+    expected.extend([0x00, 0x00].repeat(16384));
+    assert_eq!(compile_tags!(font(16384, true)), expected);
+}
+
+#[test]
+fn define_font_2_errors() {
+    assert_err!(
+        tag_err!(format!(
+            r#"DefineFont2(id: 1, name: "{}", layout: ())"#,
+            "a".repeat(256)
+        )),
+        "tag #1: Invalid data: Font name is longer than 255 bytes"
+    );
+    assert_err!(
+        tag_err!(format!(
+            "DefineFont2(id: 1, glyphs: [{}])",
+            "(),".repeat(65536)
+        )),
+        "tag #1: glyphs: too many glyphs: 65536, at most 65535"
+    );
+    assert_err!(
+        tag_err!(
+            "DefineFont2(id: 1, glyphs: [(records: [StyleChange(fill_style_0: 2)])], codes: [0])"
+        ),
+        "tag #1: glyphs: glyph #0: records: record #0: fill_style_0: 2 does not fit in the 1 \
+         bits of fill style indices"
+    );
+    assert_err!(
+        tag_err!("DefineFont2(id: 1, glyphs: [()], codes: [])"),
+        "tag #1: codes: expected one per glyph (1), got 0"
+    );
+    assert_err!(
+        tag_err!("DefineFont2(id: 1, codes: [0])"),
+        "tag #1: codes: expected one per glyph (0), got 1"
+    );
+    assert_err!(
+        tag_err!("DefineFont2(id: 1)"),
+        "tag #1: layout: required in a font without glyphs"
+    );
+}
+
+#[test]
+fn define_font_2_code_errors() {
+    let narrow_err =
+        |font: &str| tag_err!(format!("DefineFont2(id: 1, wide_codes: false, {font})"));
+    assert_err!(
+        narrow_err("glyphs: [(), ()], codes: [0xFF, 0x100]"),
+        "tag #1: codes: code #1: 256 does not fit in 8 bits"
+    );
+    assert_err!(
+        narrow_err("layout: (kerning: [(left_code: 0x100, right_code: 0, adjustment: 0)])"),
+        "tag #1: layout: kerning: record #0: left_code: 256 does not fit in 8 bits"
+    );
+    assert_err!(
+        narrow_err("layout: (kerning: [(left_code: 0, right_code: 0x100, adjustment: 0)])"),
+        "tag #1: layout: kerning: record #0: right_code: 256 does not fit in 8 bits"
+    );
+}
+
+#[test]
+fn define_font_2_layout_errors() {
+    let layout_err = |layout: &str| {
+        tag_err!(format!(
+            "DefineFont2(id: 1, glyphs: [()], codes: [0], layout: ({layout}))"
+        ))
+    };
+    assert_err!(
+        layout_err("bounds: [(width: 0, height: 0)]"),
+        "tag #1: layout: advances: expected one per glyph (1), got 0"
+    );
+    assert_err!(
+        layout_err("advances: [0]"),
+        "tag #1: layout: bounds: expected one per glyph (1), got 0"
+    );
+    assert_err!(
+        layout_err("advances: [32768], bounds: [(width: 0, height: 0)]"),
+        "tag #1: layout: advances: advance #0: 32768 is too large, at most 32767"
+    );
+    assert_err!(
+        layout_err("advances: [0], bounds: [(width: 0.01, height: 0)]"),
+        "tag #1: layout: bounds: rectangle #0: width: 0.01px is not a whole number of twips"
+    );
+    assert_err!(
+        tag_err!(format!(
+            "DefineFont2(id: 1, layout: (kerning: [{}]))",
+            "(left_code: 0, right_code: 0, adjustment: 0),".repeat(65536)
+        )),
+        "tag #1: layout: kerning: too many records: 65536, at most 65535"
+    );
 }
 
 #[test]
