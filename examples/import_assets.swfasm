@@ -1,0 +1,21 @@
+// Characters imported from another SWF by name.
+Swf(
+    version: 10,
+    tags: [
+        FileAttributes(),
+
+        ImportAssets(
+            url: "export_assets.swf",
+            assets: [(character: 1, name: "clip")],
+        ),
+        ImportAssets2(
+            url: "export_assets.swf",
+            assets: [(character: 2, name: "żółw")],
+        ),
+
+        PlaceObject2(depth: 1, character: 1),
+        PlaceObject2(depth: 2, character: 2),
+        ShowFrame,
+        End,
+    ],
+)
