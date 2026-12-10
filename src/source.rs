@@ -457,6 +457,12 @@ pub enum Tag {
     /// ```
     ExportAssets(Vec<ExportedAsset>),
 
+    /// Enables debugging (code 58).
+    EnableDebugger {
+        /// The password (`Password`).
+        password: NullTerminatedSwfString,
+    },
+
     /// AVM1 actions that initialize a sprite (code 59).
     DoInitAction {
         /// The character ID of the sprite.
@@ -489,6 +495,12 @@ pub enum Tag {
     ///
     /// SWF19 doesn't document the tag. The data must be exactly 16 bytes.
     DebugId(Data),
+
+    /// Enables debugging (code 64).
+    EnableDebugger2 {
+        /// The password (`Password`), written after two reserved zero bytes.
+        password: NullTerminatedSwfString,
+    },
 
     /// Sets the tab order of the character at a depth (code 66).
     SetTabIndex {
