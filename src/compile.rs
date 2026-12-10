@@ -662,6 +662,26 @@ fn write_tag(tag: &Tag, swf_version: u8, compiler: &Compiler, output: &mut Vec<u
             class_name: class_name.as_swf_str(),
             sound_info: Box::new(sound::convert_sound_info(sound_info).context("sound_info")?),
         },
+        Tag::DefineBitsJpeg4 {
+            id,
+            deblock_param,
+            data: image,
+            alpha_data: alpha,
+        } => {
+            data = read_data(image, swf_version, compiler).context("data")?;
+            alpha_data = alpha
+                .as_ref()
+                .map(|alpha| read_data(alpha, swf_version, compiler))
+                .transpose()
+                .context("alpha_data")?;
+            swf::Tag::DefineBitsJpeg3(DefineBitsJpeg3 {
+                id: *id,
+                version: 4,
+                deblocking: fixed8(*deblock_param).context("deblock_param")?,
+                data: &data,
+                alpha_data: alpha_data.as_deref().unwrap_or_default(),
+            })
+        }
         Tag::EnableTelemetry { password_hash } => {
             let password_hash: &[u8] = match password_hash {
                 Some(password_hash) => {
