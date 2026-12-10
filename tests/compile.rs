@@ -2556,7 +2556,7 @@ fn define_button_2_max_offsets() {
     assert_eq!(compile_tags!(button(9361)), expected);
     assert_err!(
         tag_err!(button(9362)),
-        "tag #1: actions: the actions start at offset 65537, which does not fit in 16 bits"
+        "tag #1: Invalid data: Button records are too long"
     );
     // Without actions, the offset is not written.
     assert_eq!(
@@ -3026,7 +3026,7 @@ fn define_font_info_max_name() {
             r#"DefineFontInfo(font: 1, name: "{}")"#,
             "a".repeat(256)
         )),
-        "tag #1: name: too long: 256 bytes, at most 255"
+        "tag #1: Invalid data: Font info name is longer than 255 bytes"
     );
 }
 
@@ -3509,7 +3509,7 @@ fn export_assets_errors() {
             "ExportAssets([{}])",
             r#"(character: 1, name: ""),"#.repeat(0x10000)
         )),
-        "tag #1: too many assets: 65536, at most 65535"
+        "tag #1: Invalid data: More than 65535 exported assets"
     );
 }
 
@@ -3950,7 +3950,7 @@ fn symbol_class_errors() {
             "SymbolClass([{}])",
             r#"(character: 1, name: ""),"#.repeat(0x10000)
         )),
-        "tag #1: too many links: 65536, at most 65535"
+        "tag #1: Invalid data: More than 65535 symbol classes"
     );
 }
 

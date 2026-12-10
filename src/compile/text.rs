@@ -34,7 +34,7 @@ fn convert_record(record: &TextRecord, version: u8) -> Result<swf::TextRecord> {
         _ => {}
     }
     // TODO Maybe add support to the swf crate? It silently truncates the
-    // offsets, the height and the count of glyphs.
+    // offsets and the height.
     let height = record
         .height
         .map(|height| {

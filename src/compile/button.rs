@@ -42,23 +42,23 @@ pub(super) fn convert_define_button_2<'a>(
     records: &[ButtonRecord],
     actions: &[ButtonCondAction],
     data: &'a [Cow<'a, [u8]>],
-    swf_version: u8,
 ) -> Result<Button<'a>> {
-    let button = Button {
+    let records = convert_records(records, 2)?;
+    let actions = actions
+        .iter()
+        .zip(data)
+        .enumerate()
+        .map(|(i, (action, data))| {
+            convert_action(action, data).with_context(|| format!("actions: action #{i}"))
+        })
+        .collect::<Result<Vec<_>>>()?;
+    check_action_sizes(&actions).context("actions")?;
+    Ok(Button {
         id,
         is_track_as_menu: track_as_menu,
-        records: convert_records(records, 2)?,
-        actions: actions
-            .iter()
-            .zip(data)
-            .enumerate()
-            .map(|(i, (action, data))| {
-                convert_action(action, data).with_context(|| format!("actions: action #{i}"))
-            })
-            .collect::<Result<_>>()?,
-    };
-    check_action_offsets(&button, swf_version)?;
-    Ok(button)
+        records,
+        actions,
+    })
 }
 
 /// Converts the sound of a state transition of a `DefineButtonSound` tag.
@@ -157,42 +157,18 @@ fn convert_action<'a>(action: &ButtonCondAction, data: &'a [u8]) -> Result<Butto
     })
 }
 
-/// Fails if `ActionOffset` or the `CondActionSize` of an action of a
-/// `DefineButton2` tag does not fit in 16 bits.
-// TODO Maybe add support to the swf crate? It silently truncates them.
-fn check_action_offsets(button: &Button, swf_version: u8) -> Result<()> {
-    // Without actions, `ActionOffset` is 0, and the last action has no size.
-    let Some((_, actions)) = button.actions.split_last() else {
+/// Fails if the `CondActionSize` of an action of a `DefineButton2` tag does not
+/// fit in 16 bits.
+fn check_action_sizes(actions: &[ButtonAction]) -> Result<()> {
+    // The last action has no size.
+    let Some((_, actions)) = actions.split_last() else {
         return Ok(());
     };
-    // The size of the records, from a button without actions, whose body is
-    // the ID, the flags, `ActionOffset` and the records.
-    let without_actions = Button {
-        id: button.id,
-        is_track_as_menu: button.is_track_as_menu,
-        records: button.records.clone(),
-        actions: Vec::new(),
-    };
-    let mut tag = Vec::new();
-    swf::write::write_tag(
-        &swf::Tag::DefineButton2(Box::new(without_actions)),
-        swf_version,
-        &mut tag,
-    )?;
-    let (_, length) = swf::read::Reader::new(&tag, swf_version).read_tag_code_and_length()?;
-    // `ActionOffset` counts bytes from its own start, so it is the size of
-    // itself and the records.
-    let offset = length - 3;
-    if offset > 0xFFFF {
-        bail!("actions: the actions start at offset {offset}, which does not fit in 16 bits");
-    }
     for (i, action) in actions.iter().enumerate() {
         // The size, the conditions and the actions.
         let size = 4 + action.action_data.len();
         if size > 0xFFFF {
-            bail!(
-                "actions: action #{i}: the record is {size} bytes, which does not fit in 16 bits"
-            );
+            bail!("action #{i}: the record is {size} bytes, which does not fit in 16 bits");
         }
     }
     Ok(())

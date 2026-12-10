@@ -456,7 +456,6 @@ fn write_tag(tag: &Tag, swf_version: u8, compiler: &Compiler, output: &mut Vec<u
                 records,
                 actions,
                 &button_data,
-                swf_version,
             )?))
         }
         Tag::DefineBitsJpeg3 {
@@ -534,11 +533,8 @@ fn write_tag(tag: &Tag, swf_version: u8, compiler: &Compiler, output: &mut Vec<u
             })
         }
         Tag::ExportAssets(assets) => {
-            // TODO Maybe add support to the swf crate? It silently truncates
-            // the count, and can't write a count that doesn't match the assets.
-            if u16::try_from(assets.len()).is_err() {
-                bail!("too many assets: {}, at most 65535", assets.len());
-            }
+            // TODO Maybe add support to the swf crate? It can't write a count
+            // that doesn't match the assets.
             let assets = assets
                 .iter()
                 .map(|asset| ExportedAsset {
@@ -601,11 +597,8 @@ fn write_tag(tag: &Tag, swf_version: u8, compiler: &Compiler, output: &mut Vec<u
             sharpness: *sharpness,
         }),
         Tag::SymbolClass(links) => {
-            // TODO Maybe add support to the swf crate? It silently truncates
-            // the count, and can't write a count that doesn't match the links.
-            if u16::try_from(links.len()).is_err() {
-                bail!("too many links: {}, at most 65535", links.len());
-            }
+            // TODO Maybe add support to the swf crate? It can't write a count
+            // that doesn't match the links.
             let links = links
                 .iter()
                 .map(|link| SymbolClassLink {

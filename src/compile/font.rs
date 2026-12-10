@@ -59,12 +59,6 @@ fn check_offsets(font: &FontV1, swf_version: u8) -> Result<()> {
 
 /// Converts a `DefineFontInfo` tag into an `swf::FontInfo`.
 pub(super) fn convert_define_font_info(info: &DefineFontInfo) -> Result<FontInfo<'_>> {
-    // TODO Maybe add support to the swf crate? It silently truncates the
-    // length of the name.
-    if u8::try_from(info.name.0.len()).is_err() {
-        bail!("name: too long: {} bytes, at most 255", info.name.0.len());
-    }
-
     let codes = info
         .codes
         .iter()
