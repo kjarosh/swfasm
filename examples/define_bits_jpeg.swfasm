@@ -1,7 +1,7 @@
 // The same JPEG, defined by different tags.
 Swf(
     version: 10,
-    stage: (width: 272, height: 104),
+    stage: (width: 356, height: 104),
     tags: [
         FileAttributes(),
 
@@ -21,16 +21,25 @@ Swf(
             alpha_data: File("define_bits_jpeg_alpha.bin"),
         ),
 
+        // The same, with a deblocking parameter.
+        DefineBitsJpeg4(
+            id: 4,
+            deblock_param: 0.5,
+            data: File("define_bits_jpeg.jpg"),
+            alpha_data: File("define_bits_jpeg_alpha.bin"),
+        ),
+
         // The characters are exported under names, so that ActionScript can
         // attach them to movie clips.
         ExportAssets([
             (character: 1, name: "image1"),
             (character: 2, name: "image2"),
             (character: 3, name: "image3"),
+            (character: 4, name: "image4"),
         ]),
 
         DoAction(Rascal(r#"
-            for (var i = 1; i <= 3; i++) {
+            for (var i = 1; i <= 4; i++) {
                 var clip = this.createEmptyMovieClip("clip" + i, i);
                 clip._x = 84 * i - 64;
                 clip._y = 20;
