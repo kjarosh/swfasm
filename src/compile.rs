@@ -544,6 +544,7 @@ fn write_tag(tag: &Tag, swf_version: u8, compiler: &Compiler, output: &mut Vec<u
                 .collect();
             swf::Tag::ExportAssets(assets)
         }
+        Tag::EnableDebugger { password } => swf::Tag::EnableDebugger(password.as_swf_str()),
         Tag::DoInitAction { sprite, actions } => {
             data = read_data(actions, swf_version, compiler)?;
             swf::Tag::DoInitAction {
@@ -571,6 +572,7 @@ fn write_tag(tag: &Tag, swf_version: u8, compiler: &Compiler, output: &mut Vec<u
                 .map_err(|_| anyhow!("expected 16 bytes, got {}", data.len()))?;
             swf::Tag::DebugId(debug_id)
         }
+        Tag::EnableDebugger2 { password } => swf::Tag::EnableDebugger2(password.as_swf_str()),
         Tag::SetTabIndex { depth, tab_index } => swf::Tag::SetTabIndex {
             depth: *depth,
             tab_index: *tab_index,

@@ -479,10 +479,12 @@ const STRUCTS: &[&str] = &[
     )",
     r#"FrameLabel(label: "a"{})"#,
     r#"ExportAssets([(character: 1, name: "a"{})])"#,
+    r#"EnableDebugger(password: "a"{})"#,
     r#"DoInitAction(sprite: 1, actions: InlineBytes(""){})"#,
     "DefineVideoStream(id: 1, num_frames: 0, width: 0, height: 0, codec: H263{})",
     r#"VideoFrame(stream: 1, frame: 0, data: InlineBytes(""){})"#,
     "ScriptLimits(max_recursion_depth: 0, timeout_seconds: 0{})",
+    r#"EnableDebugger2(password: "a"{})"#,
     "SetTabIndex(depth: 1, tab_index: 0{})",
     "FileAttributes(action_script_3: false{})",
     "CsmTextSettings(text: 1{})",
@@ -707,6 +709,8 @@ const STRING_FIELDS: &[&str] = &[
     "FrameLabel({})",
     "FrameLabel(label: {})",
     "ExportAssets([(character: 1, name: {})])",
+    "EnableDebugger(password: {})",
+    "EnableDebugger2(password: {})",
     "SymbolClass([(character: 1, name: {})])",
     r#"DoAbc2(name: {}, data: InlineBytes(""))"#,
     "DefineSceneAndFrameLabelData(scenes: [(frame: 0, name: {})])",
@@ -3300,6 +3304,25 @@ fn protect() {
     assert_eq!(
         compile_tags!(r#"Protect(password: "")"#),
         [0x03, 0x06, 0x00, 0x00, 0x00]
+    );
+}
+
+#[test]
+fn enable_debugger() {
+    assert_eq!(
+        compile_tags!(r#"EnableDebugger(password: "ab")"#),
+        [
+            0x83, 0x0E, // header: code 58, length 3
+            b'a', b'b', 0x00, // password
+        ]
+    );
+    assert_eq!(
+        compile_tags!(r#"EnableDebugger2(password: "ab")"#),
+        [
+            0x05, 0x10, // header: code 64, length 5
+            0x00, 0x00, // reserved
+            b'a', b'b', 0x00, // password
+        ]
     );
 }
 
