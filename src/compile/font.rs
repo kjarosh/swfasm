@@ -1,10 +1,12 @@
 //! Converts the font tags for the swf crate.
 
-use super::float16;
 use super::shape::convert_shape_record;
-use crate::source::{DefineFontInfo, Language, Shape, ZoneData, ZoneRecord};
+use super::{float16, rectangle};
+use crate::source::{
+    DefineFont2, DefineFontInfo, FontLayout, Language, Shape, ZoneData, ZoneRecord,
+};
 use anyhow::{Context, Result, bail};
-use swf::{FontAlignZone, FontInfo, FontInfoFlag, FontV1, SwfStr};
+use swf::{Font, FontAlignZone, FontFlag, FontInfo, FontInfoFlag, FontV1, Glyph, SwfStr, Twips};
 
 /// Converts a `DefineFont` tag into an `swf::FontV1`.
 pub(super) fn convert_define_font(id: u16, glyphs: &[Shape], swf_version: u8) -> Result<FontV1> {
@@ -14,6 +16,162 @@ pub(super) fn convert_define_font(id: u16, glyphs: &[Shape], swf_version: u8) ->
     };
     check_offsets(&font, swf_version)?;
     Ok(font)
+}
+
+/// Converts a `DefineFont2` tag into an `swf::Font`.
+pub(super) fn convert_define_font_2(font: &DefineFont2, swf_version: u8) -> Result<Font<'_>> {
+    // TODO Maybe add support to the swf crate? It silently truncates the count
+    // of glyphs.
+    if u16::try_from(font.glyphs.len()).is_err() {
+        bail!(
+            "glyphs: too many glyphs: {}, at most 65535",
+            font.glyphs.len()
+        );
+    }
+    check_count(font.codes.len(), font.glyphs.len()).context("codes")?;
+    // TODO Maybe add support to the swf crate? It writes such a font without
+    // the `CodeTableOffset`, and can't write it with one, like in SWF19.
+    if font.glyphs.is_empty() && font.layout.is_none() {
+        bail!("layout: required in a font without glyphs");
+    }
+
+    let code = |code: u16| {
+        if !font.wide_codes && code > 0xFF {
+            bail!("{code} does not fit in 8 bits");
+        }
+        Ok(code)
+    };
+
+    let codes = font
+        .codes
+        .iter()
+        .enumerate()
+        .map(|(i, &c)| code(c).with_context(|| format!("codes: code #{i}")))
+        .collect::<Result<Vec<_>>>()?;
+    let mut glyphs: Vec<_> = convert_glyphs(&font.glyphs)?
+        .into_iter()
+        .zip(codes)
+        .map(|(shape_records, code)| Glyph {
+            shape_records,
+            code,
+            advance: 0,
+            bounds: None,
+        })
+        .collect();
+    let layout = font
+        .layout
+        .as_ref()
+        .map(|layout| convert_font_layout(layout, &mut glyphs, code))
+        .transpose()
+        .context("layout")?;
+
+    let mut flags = FontFlag::empty();
+    flags.set(FontFlag::HAS_LAYOUT, layout.is_some());
+    flags.set(FontFlag::IS_SHIFT_JIS, font.shift_jis);
+    flags.set(FontFlag::IS_SMALL_TEXT, font.small_text);
+    flags.set(FontFlag::IS_ANSI, font.ansi);
+    flags.set(FontFlag::HAS_WIDE_OFFSETS, font.wide_offsets);
+    flags.set(FontFlag::HAS_WIDE_CODES, font.wide_codes);
+    flags.set(FontFlag::IS_ITALIC, font.italic);
+    flags.set(FontFlag::IS_BOLD, font.bold);
+    let font = Font {
+        version: 2,
+        id: font.id,
+        name: SwfStr::from_bytes(&font.name.0),
+        language: convert_language(font.language),
+        layout,
+        glyphs,
+        flags,
+    };
+    check_wide_offsets(&font, swf_version)?;
+    Ok(font)
+}
+
+/// Fails if the offsets of a font without `FontFlagsWideOffsets` do not fit in
+/// 16 bits.
+// TODO Maybe add support to the swf crate? It silently sets the flag and writes
+// wide offsets.
+fn check_wide_offsets(font: &Font, swf_version: u8) -> Result<()> {
+    if font.flags.contains(FontFlag::HAS_WIDE_OFFSETS) {
+        return Ok(());
+    }
+    let mut tag = Vec::new();
+    swf::write::write_tag(
+        &swf::Tag::DefineFont2(Box::new(font.clone())),
+        swf_version,
+        &mut tag,
+    )?;
+    let (_, length) = swf::read::Reader::new(&tag, swf_version).read_tag_code_and_length()?;
+    // The flags follow the ID.
+    let flags = FontFlag::from_bits_truncate(tag[tag.len() - length + 2]);
+    if flags.contains(FontFlag::HAS_WIDE_OFFSETS) {
+        bail!("wide_offsets: must be true, as the offsets do not fit in 16 bits");
+    }
+    Ok(())
+}
+
+/// Converts the layout of a font, setting the advances and bounds of its
+/// glyphs, whose codes are converted with `code`.
+fn convert_font_layout(
+    layout: &FontLayout,
+    glyphs: &mut [Glyph],
+    code: impl Fn(u16) -> Result<u16>,
+) -> Result<swf::FontLayout> {
+    check_count(layout.advances.len(), glyphs.len()).context("advances")?;
+    check_count(layout.bounds.len(), glyphs.len()).context("bounds")?;
+    for (i, (glyph, (advance, bounds))) in glyphs
+        .iter_mut()
+        .zip(layout.advances.iter().zip(&layout.bounds))
+        .enumerate()
+    {
+        // TODO Allow other values. They are `SI16` in SWF19, but unsigned in the
+        // swf crate, and it's unknown which is right.
+        if i16::try_from(*advance).is_err() {
+            bail!("advances: advance #{i}: {advance} is too large, at most 32767");
+        }
+        glyph.advance = *advance;
+        glyph.bounds = Some(rectangle(bounds).with_context(|| format!("bounds: rectangle #{i}"))?);
+    }
+
+    // TODO Maybe add support to the swf crate? It silently truncates the
+    // count.
+    if u16::try_from(layout.kerning.len()).is_err() {
+        bail!(
+            "kerning: too many records: {}, at most 65535",
+            layout.kerning.len()
+        );
+    }
+    let kerning = layout
+        .kerning
+        .iter()
+        .enumerate()
+        .map(|(i, record)| {
+            let context = || format!("kerning: record #{i}");
+            Ok(swf::KerningRecord {
+                left_code: code(record.left_code)
+                    .context("left_code")
+                    .with_context(context)?,
+                right_code: code(record.right_code)
+                    .context("right_code")
+                    .with_context(context)?,
+                adjustment: Twips::new(record.adjustment.into()),
+            })
+        })
+        .collect::<Result<Vec<_>>>()?;
+    Ok(swf::FontLayout {
+        ascent: layout.ascent,
+        descent: layout.descent,
+        leading: layout.leading,
+        kerning,
+    })
+}
+
+/// Fails if a table of a font does not have one entry per glyph.
+fn check_count(count: usize, num_glyphs: usize) -> Result<()> {
+    if count != num_glyphs {
+        bail!("expected one per glyph ({num_glyphs}), got {count}");
+    }
+    Ok(())
 }
 
 /// Converts the shapes of glyphs (`GlyphShapeTable`).

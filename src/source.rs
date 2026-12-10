@@ -447,6 +447,10 @@ pub enum Tag {
     /// The format of the sound data of a stream (code 45).
     SoundStreamHead2(SoundStreamHead),
 
+    /// Defines a font with the shapes and codes of its glyphs, and optionally
+    /// its layout (code 48).
+    DefineFont2(DefineFont2),
+
     /// Exports characters under names, for other SWFs to import (code 56).
     ///
     /// The count of assets is stored in 16 bits, so more than 65535 assets are
@@ -2171,6 +2175,152 @@ impl<'de> Deserialize<'de> for FrameLabel {
 
         deserializer.deserialize_any(FrameLabelVisitor)
     }
+}
+
+/// A font, from a `DefineFont2` tag.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DefineFont2 {
+    /// The character ID.
+    pub id: u16,
+
+    /// `FontFlagsShiftJIS`.
+    #[serde(default)]
+    pub shift_jis: bool,
+
+    /// `FontFlagsSmallText`.
+    #[serde(default)]
+    pub small_text: bool,
+
+    /// `FontFlagsANSI`.
+    #[serde(default)]
+    pub ansi: bool,
+
+    /// Whether the `OffsetTable` and the `CodeTableOffset` are stored in 32
+    /// bits instead of 16 (`FontFlagsWideOffsets`).
+    ///
+    /// Offsets that don't fit in 16 bits are an error when it's false.
+    ///
+    /// Defaults to false.
+    #[serde(default)]
+    pub wide_offsets: bool,
+
+    /// Whether codes are stored in 16 bits instead of 8
+    /// (`FontFlagsWideCodes`).
+    ///
+    /// In 8 bits, codes larger than 255 are an error, also in kerning records.
+    ///
+    /// Defaults to true.
+    #[serde(default = "default_true")]
+    pub wide_codes: bool,
+
+    /// `FontFlagsItalic`.
+    #[serde(default)]
+    pub italic: bool,
+
+    /// `FontFlagsBold`.
+    #[serde(default)]
+    pub bold: bool,
+
+    /// `LanguageCode`.
+    ///
+    /// Defaults to `None`.
+    #[serde(default)]
+    pub language: Language,
+
+    /// The name of the font (`FontName`).
+    ///
+    /// Its length is stored in a byte, so names longer than 255 bytes are an
+    /// error.
+    ///
+    /// Defaults to an empty name.
+    #[serde(default)]
+    pub name: SwfString,
+
+    /// The shapes of the glyphs (`GlyphShapeTable`).
+    ///
+    /// Each glyph is written with 1 bit of fill style indices and no bits of
+    /// line style indices, so fill style indices must be at most 1, and line
+    /// style indices must be 0. Larger ones are an error.
+    ///
+    /// Their count (`NumGlyphs`) is stored in 16 bits, so more than 65535
+    /// glyphs are an error. The `OffsetTable` and the `CodeTableOffset` are
+    /// written from the glyphs. A font without glyphs and without a layout is an
+    /// error.
+    #[serde(default)]
+    pub glyphs: Vec<Shape>,
+
+    /// The codes of the glyphs (`CodeTable`), one per glyph, in the same
+    /// order.
+    ///
+    /// A count other than the count of glyphs is an error.
+    #[serde(default)]
+    pub codes: Vec<u16>,
+
+    /// The layout of the font (`FontFlagsHasLayout`).
+    #[serde(default)]
+    pub layout: Option<FontLayout>,
+}
+
+/// The layout of a font, in `DefineFont2`.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct FontLayout {
+    /// `FontAscent`.
+    ///
+    /// Defaults to 0.
+    #[serde(default)]
+    pub ascent: u16,
+
+    /// `FontDescent`.
+    ///
+    /// Defaults to 0.
+    #[serde(default)]
+    pub descent: u16,
+
+    /// `FontLeading`.
+    ///
+    /// Defaults to 0.
+    #[serde(default)]
+    pub leading: i16,
+
+    /// The advances of the glyphs (`FontAdvanceTable`), one per glyph, in the
+    /// same order.
+    ///
+    /// A count other than the count of glyphs is an error, and so are advances
+    /// larger than 32767.
+    #[serde(default)]
+    pub advances: Vec<u16>,
+
+    /// The bounds of the glyphs (`FontBoundsTable`), one per glyph, in the
+    /// same order.
+    ///
+    /// A count other than the count of glyphs is an error.
+    #[serde(default)]
+    pub bounds: Vec<Rect>,
+
+    /// The kerning records (`FontKerningTable`).
+    ///
+    /// Their count (`KerningCount`) is stored in 16 bits, so more than 65535
+    /// records are an error.
+    #[serde(default)]
+    pub kerning: Vec<KerningRecord>,
+}
+
+/// A kerning record (`KERNINGRECORD`), in a font layout.
+///
+/// The codes are stored like the codes of the glyphs of the font.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct KerningRecord {
+    /// `FontKerningCode1`.
+    pub left_code: u16,
+
+    /// `FontKerningCode2`.
+    pub right_code: u16,
+
+    /// `FontKerningAdjustment`.
+    pub adjustment: i16,
 }
 
 /// A character exported under a name, in `ExportAssets`.

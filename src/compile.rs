@@ -561,6 +561,9 @@ fn write_tag(tag: &Tag, swf_version: u8, compiler: &Compiler, output: &mut Vec<u
                 is_anchor: frame_label.anchor,
             })
         }
+        Tag::DefineFont2(font) => {
+            swf::Tag::DefineFont2(Box::new(font::convert_define_font_2(font, swf_version)?))
+        }
         Tag::ExportAssets(assets) => {
             // TODO Maybe add support to the swf crate? It can't write a count
             // that doesn't match the assets.
