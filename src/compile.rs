@@ -526,11 +526,8 @@ fn write_tag(tag: &Tag, swf_version: u8, compiler: &Compiler, output: &mut Vec<u
             swf::Tag::SoundStreamHead2(sound::convert_sound_stream_head(head)?)
         }
         Tag::FrameLabel(frame_label) => {
-            // TODO Maybe add support to the swf crate? It silently drops the
-            // anchor flag before SWF 6, and can only write it as 1.
-            if frame_label.anchor && swf_version < 6 {
-                bail!("anchor: named anchors are not supported before SWF 6");
-            }
+            // TODO Maybe add support to the swf crate? It can only write the
+            // anchor flag as 1.
             swf::Tag::FrameLabel(FrameLabel {
                 label: frame_label.label.as_swf_str(),
                 is_anchor: frame_label.anchor,
