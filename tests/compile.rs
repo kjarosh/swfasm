@@ -2991,12 +2991,9 @@ fn define_font_info() {
             0x41, 0x00, 0x00, 0x20, // codes
         ]
     );
-    // Codes in 8 bits, before SWF 6.
+    // Codes in 8 bits.
     assert_eq!(
-        compile_tags!(
-            "DefineFontInfo(font: 1, wide_codes: false, codes: [0x41, 0xFF])",
-            version: 5
-        ),
+        compile_tags!("DefineFontInfo(font: 1, wide_codes: false, codes: [0x41, 0xFF])"),
         [
             0x46, 0x03, // header: code 13, length 6
             0x01, 0x00, // font ID
@@ -3041,14 +3038,7 @@ fn define_font_info_max_name() {
 #[test]
 fn define_font_info_code_errors() {
     assert_err!(
-        tag_err!("DefineFontInfo(font: 1, wide_codes: false)", version: 6),
-        "tag #1: wide_codes: codes can't be stored in 8 bits from SWF 6"
-    );
-    assert_err!(
-        tag_err!(
-            "DefineFontInfo(font: 1, wide_codes: false, codes: [0, 0x100])",
-            version: 5
-        ),
+        tag_err!("DefineFontInfo(font: 1, wide_codes: false, codes: [0, 0x100])"),
         "tag #1: codes: code #1: 256 does not fit in 8 bits"
     );
 }

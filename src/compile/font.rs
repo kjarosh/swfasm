@@ -58,22 +58,13 @@ fn check_offsets(font: &FontV1, swf_version: u8) -> Result<()> {
 }
 
 /// Converts a `DefineFontInfo` tag into an `swf::FontInfo`.
-pub(super) fn convert_define_font_info(
-    info: &DefineFontInfo,
-    swf_version: u8,
-) -> Result<FontInfo<'_>> {
+pub(super) fn convert_define_font_info(info: &DefineFontInfo) -> Result<FontInfo<'_>> {
     // TODO Maybe add support to the swf crate? It silently truncates the
     // length of the name.
     if u8::try_from(info.name.0.len()).is_err() {
         bail!("name: too long: {} bytes, at most 255", info.name.0.len());
     }
 
-    // TODO Maybe add support to the swf crate? It always stores codes in 16
-    // bits from SWF 6, setting `FontFlagsWideCodes`, and silently truncates
-    // codes stored in 8 bits.
-    if !info.wide_codes && swf_version >= 6 {
-        bail!("wide_codes: codes can't be stored in 8 bits from SWF 6");
-    }
     let codes = info
         .codes
         .iter()
