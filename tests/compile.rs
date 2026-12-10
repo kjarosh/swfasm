@@ -479,6 +479,8 @@ const STRUCTS: &[&str] = &[
     )",
     r#"FrameLabel(label: "a"{})"#,
     r#"ExportAssets([(character: 1, name: "a"{})])"#,
+    r#"ImportAssets(url: "a", assets: []{})"#,
+    r#"ImportAssets(url: "a", assets: [(character: 1, name: "a"{})])"#,
     r#"EnableDebugger(password: "a"{})"#,
     r#"DoInitAction(sprite: 1, actions: InlineBytes(""){})"#,
     "DefineVideoStream(id: 1, num_frames: 0, width: 0, height: 0, codec: H263{})",
@@ -487,6 +489,7 @@ const STRUCTS: &[&str] = &[
     r#"EnableDebugger2(password: "a"{})"#,
     "SetTabIndex(depth: 1, tab_index: 0{})",
     "FileAttributes(action_script_3: false{})",
+    r#"ImportAssets2(url: "a", assets: []{})"#,
     "CsmTextSettings(text: 1{})",
     r#"SymbolClass([(character: 1, name: "a"{})])"#,
     "DefineScalingGrid(character: 1, splitter: (width: 1, height: 1){})",
@@ -709,8 +712,12 @@ const STRING_FIELDS: &[&str] = &[
     "FrameLabel({})",
     "FrameLabel(label: {})",
     "ExportAssets([(character: 1, name: {})])",
+    "ImportAssets(url: {}, assets: [])",
+    r#"ImportAssets(url: "", assets: [(character: 1, name: {})])"#,
     "EnableDebugger(password: {})",
     "EnableDebugger2(password: {})",
+    "ImportAssets2(url: {}, assets: [])",
+    r#"ImportAssets2(url: "", assets: [(character: 1, name: {})])"#,
     "SymbolClass([(character: 1, name: {})])",
     r#"DoAbc2(name: {}, data: InlineBytes(""))"#,
     "DefineSceneAndFrameLabelData(scenes: [(frame: 0, name: {})])",
@@ -3640,6 +3647,66 @@ fn export_assets_errors() {
         )),
         "tag #1: Invalid data: More than 65535 exported assets"
     );
+}
+
+#[test]
+fn import_assets() {
+    assert_eq!(
+        compile_tags!(
+            r#"ImportAssets(
+                url: "u",
+                assets: [(character: 0x1234, name: "ab"), (character: 1, name: "")],
+            )"#
+        ),
+        [
+            0x4C, 0x0E, // header: code 57, length 12
+            b'u', 0x00, // URL
+            0x02, 0x00, // count
+            0x34, 0x12, b'a', b'b', 0x00, // asset #0
+            0x01, 0x00, 0x00, // asset #1
+        ]
+    );
+    assert_eq!(
+        compile_tags!(r#"ImportAssets(url: "", assets: [])"#),
+        [
+            0x43, 0x0E, // header: code 57, length 3
+            0x00, // URL
+            0x00, 0x00, // count
+        ]
+    );
+}
+
+#[test]
+fn import_assets_2() {
+    assert_eq!(
+        compile_tags!(
+            r#"ImportAssets2(
+                url: "u",
+                assets: [(character: 0x1234, name: "ab"), (character: 1, name: "")],
+            )"#
+        ),
+        [
+            0xCE, 0x11, // header: code 71, length 14
+            b'u', 0x00, // URL
+            0x01, 0x00, // reserved
+            0x02, 0x00, // count
+            0x34, 0x12, b'a', b'b', 0x00, // asset #0
+            0x01, 0x00, 0x00, // asset #1
+        ]
+    );
+}
+
+#[test]
+fn import_assets_errors() {
+    for tag in ["ImportAssets", "ImportAssets2"] {
+        assert_err!(
+            tag_err!(&format!(
+                r#"{tag}(url: "a", assets: [{}])"#,
+                r#"(character: 1, name: ""),"#.repeat(0x10000)
+            )),
+            "tag #1: Invalid data: More than 65535 imported assets"
+        );
+    }
 }
 
 #[test]
