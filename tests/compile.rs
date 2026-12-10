@@ -1504,6 +1504,41 @@ fn define_shape_style_counts() {
         )),
         expected
     );
+    // Larger counts are extended.
+    let solid = "Solid(Rgb(0, 0, 0)),".repeat(32767);
+    let mut expected = vec![
+        0xBF, 0x00, 0x05, 0x00, 0x02, 0x00, 0x01, 0x00, 0x00, 0xFF, 0xFF, 0x7F,
+    ];
+    expected.extend([0x00; 32767 * 4]); // fill styles
+    expected.extend([0x00, 0xF0, 0x00]); // no line styles, bits of style indices, end
+    assert_eq!(
+        compile_tags!(format!(
+            "DefineShape(
+                id: 1,
+                bounds: (width: 0, height: 0),
+                shape: (fill_styles: [{solid}]),
+                extended_style_counts: true,
+            )"
+        )),
+        expected
+    );
+    let line = "(width: 0, color: Rgb(0, 0, 0)),".repeat(32767);
+    let mut expected = vec![
+        0xBF, 0x00, 0x04, 0x80, 0x02, 0x00, 0x01, 0x00, 0x00, 0x00, 0xFF, 0xFF, 0x7F,
+    ];
+    expected.extend([0x00; 32767 * 5]); // line styles
+    expected.extend([0x0F, 0x00]); // bits of style indices, end
+    assert_eq!(
+        compile_tags!(format!(
+            "DefineShape(
+                id: 1,
+                bounds: (width: 0, height: 0),
+                shape: (line_styles: [{line}]),
+                extended_style_counts: true,
+            )"
+        )),
+        expected
+    );
 }
 
 #[test]
@@ -1620,19 +1655,43 @@ fn define_shape_errors() {
     let shape = |fields: &str| {
         format!("DefineShape(id: 1, bounds: (width: 0, height: 0), shape: ({fields}))")
     };
+    let extended_shape = |fields: &str| {
+        format!(
+            "DefineShape(
+                id: 1,
+                bounds: (width: 0, height: 0),
+                shape: ({fields}),
+                extended_style_counts: true,
+            )"
+        )
+    };
     assert_err!(
         tag_err!(shape(&format!(
             "fill_styles: [{}]",
             "Solid(Rgb(0, 0, 0)),".repeat(255)
         ))),
-        "tag #1: shape: fill_styles: DefineShape can have at most 254 fill styles"
+        "tag #1: shape: fill_styles: more than 254 fill styles require extended_style_counts"
     );
     assert_err!(
         tag_err!(shape(&format!(
             "line_styles: [{}]",
             "(width: 0, color: Rgb(0, 0, 0)),".repeat(255)
         ))),
-        "tag #1: shape: line_styles: DefineShape can have at most 254 line styles"
+        "tag #1: shape: line_styles: more than 254 line styles require extended_style_counts"
+    );
+    assert_err!(
+        tag_err!(extended_shape(&format!(
+            "fill_styles: [{}]",
+            "Solid(Rgb(0, 0, 0)),".repeat(32768)
+        ))),
+        "tag #1: shape: fill_styles: there can be at most 32767 fill styles"
+    );
+    assert_err!(
+        tag_err!(extended_shape(&format!(
+            "line_styles: [{}]",
+            "(width: 0, color: Rgb(0, 0, 0)),".repeat(32768)
+        ))),
+        "tag #1: shape: line_styles: there can be at most 32767 line styles"
     );
     assert_err!(
         tag_err!(shape(&format!(

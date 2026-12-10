@@ -13,14 +13,8 @@ use swf::{PointDelta, ShapeFlag, ShapeStyles, StyleChangeData, Twips};
 
 /// Converts a `DefineShape` tag into an `swf::Shape`.
 pub(super) fn convert(shape: &DefineShape, swf_version: u8) -> Result<swf::Shape> {
-    // The counts of styles are stored in a byte.
-    // TODO Maybe add support to the swf crate? It writes 255 styles with an
-    // extended count, which `DefineShape` doesn't have.
-    if shape.shape.fill_styles.len() > 254 {
-        bail!("shape: fill_styles: DefineShape can have at most 254 fill styles");
-    }
-    if shape.shape.line_styles.len() > 254 {
-        bail!("shape: line_styles: DefineShape can have at most 254 line styles");
+    if !shape.extended_style_counts {
+        check_style_counts(&shape.shape).context("shape")?;
     }
     let (styles, records) = convert_shape_with_style(&shape.shape, swf_version).context("shape")?;
     Ok(swf::Shape {
@@ -35,11 +29,33 @@ pub(super) fn convert(shape: &DefineShape, swf_version: u8) -> Result<swf::Shape
     })
 }
 
+/// Fails if the swf crate would write extended counts of styles.
+// TODO Maybe add support to the swf crate? It always extends a count of 255,
+// though it fits in a byte.
+fn check_style_counts(shape: &ShapeWithStyle) -> Result<()> {
+    if shape.fill_styles.len() > 254 {
+        bail!("fill_styles: more than 254 fill styles require extended_style_counts");
+    }
+    if shape.line_styles.len() > 254 {
+        bail!("line_styles: more than 254 line styles require extended_style_counts");
+    }
+    Ok(())
+}
+
 /// Converts a `SHAPEWITHSTYLE` into its styles and records.
 fn convert_shape_with_style(
     shape: &ShapeWithStyle,
     swf_version: u8,
 ) -> Result<(ShapeStyles, Vec<swf::ShapeRecord>)> {
+    // TODO Maybe add support to the swf crate? It stores style indices in as
+    // many bits as needed for the number of styles, which for more than 32767
+    // styles doesn't fit in the 4 bits of `NumFillBits` and `NumLineBits`.
+    if shape.fill_styles.len() > 32767 {
+        bail!("fill_styles: there can be at most 32767 fill styles");
+    }
+    if shape.line_styles.len() > 32767 {
+        bail!("line_styles: there can be at most 32767 line styles");
+    }
     let fill_styles = shape
         .fill_styles
         .iter()

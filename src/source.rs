@@ -784,14 +784,20 @@ pub struct DefineShape {
 
     /// The shape with its styles (`Shapes`).
     ///
-    /// The counts of fill and line styles are stored in a byte, and the swf
-    /// crate writes 255 with an extended count, which `DefineShape` doesn't
-    /// have. So there can be at most 254 fill styles and 254 line styles. More
-    /// are an error.
-    ///
     /// Defaults to a shape without styles and records.
     #[serde(default)]
     pub shape: ShapeWithStyle,
+
+    /// Whether counts of styles from 255 are written as 0xFF followed by the
+    /// count in 16 bits (`FillStyleCountExtended`).
+    ///
+    /// If false, counts are stored in a byte, so more than 255 fill or line
+    /// styles are an error. 255 are an error too, as the swf crate can't write
+    /// that count in a byte.
+    ///
+    /// Defaults to false.
+    #[serde(default)]
+    pub extended_style_counts: bool,
 }
 
 /// A shape without styles (`SHAPE`).
@@ -810,10 +816,16 @@ pub struct Shape {
 #[serde(deny_unknown_fields)]
 pub struct ShapeWithStyle {
     /// The fill styles.
+    ///
+    /// There can be at most 32767 of them. More are an error, as the swf crate
+    /// can't write them.
     #[serde(default)]
     pub fill_styles: Vec<FillStyle>,
 
     /// The line styles.
+    ///
+    /// There can be at most 32767 of them. More are an error, as the swf crate
+    /// can't write them.
     #[serde(default)]
     pub line_styles: Vec<LineStyle>,
 
