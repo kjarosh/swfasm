@@ -100,6 +100,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "bitter"
+version = "0.9.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f2c0e47498147b8c7df046db864c63b6d39c9536e17492d74ec32465421feb38"
+
+[[package]]
 name = "byteorder"
 version = "1.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -604,12 +610,12 @@ dependencies = [
 
 [[package]]
 name = "swf"
-version = "0.4.0"
+version = "0.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0f7bad150e1155d312085627285ff1586e03efe746ac1aaae05a6b969f8abb50"
+checksum = "367c65633c5f7e54042493c363bd0b36391acf69334599157c3071cb9cc56174"
 dependencies = [
  "bitflags",
- "bitstream-io",
+ "bitter",
  "encoding_rs",
  "enum-map",
  "flate2",
@@ -629,7 +635,7 @@ dependencies = [
  "rascal",
  "ron",
  "serde",
- "swf 0.4.0",
+ "swf 0.5.0",
  "tempfile",
  "walkdir",
 ]
