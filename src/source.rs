@@ -582,6 +582,21 @@ pub enum Tag {
     /// SWF19 doesn't document the tag.
     DoAbc(Data),
 
+    /// Alignment zones of the glyphs of a font (code 73).
+    DefineFontAlignZones {
+        /// The character ID of the font.
+        font: u16,
+
+        /// `CSMTableHint`.
+        csm_table_hint: CsmTableHint,
+
+        /// The alignment zones (`ZoneTable`).
+        ///
+        /// Their count is not stored: the table takes the rest of the tag.
+        #[serde(default)]
+        zones: Vec<ZoneRecord>,
+    },
+
     /// Applies CSM settings to text (code 74).
     CsmTextSettings {
         /// The character ID of the text.
@@ -2192,6 +2207,53 @@ pub enum GridFit {
 
     /// Fit to sub-pixels (2).
     SubPixel,
+}
+
+/// A `CSMTableHint` of a font, in `DefineFontAlignZones`.
+#[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
+pub enum CsmTableHint {
+    /// Thin (0).
+    Thin,
+
+    /// Medium (1).
+    Medium,
+
+    /// Thick (2).
+    Thick,
+}
+
+/// The alignment zones of a glyph (`ZONERECORD`), in `DefineFontAlignZones`.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ZoneRecord {
+    /// The alignment zones (`ZoneData`).
+    ///
+    /// Their count (`NumZoneData`) is written from them. A count other than 2
+    /// is an error.
+    pub data: Vec<ZoneData>,
+
+    /// `ZoneMaskX`.
+    #[serde(default)]
+    pub mask_x: bool,
+
+    /// `ZoneMaskY`.
+    #[serde(default)]
+    pub mask_y: bool,
+}
+
+/// An alignment zone (`ZONEDATA`).
+///
+/// The values are stored as 16-bit floating point numbers (`FLOAT16`), so they
+/// must be exactly representable as them: e.g. `0.1` is not representable, but
+/// `0.125` is. Values that are not representable are an error.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ZoneData {
+    /// `AlignmentCoordinate`.
+    pub coordinate: f64,
+
+    /// `Range`.
+    pub range: f64,
 }
 
 /// A named frame, in `DefineSceneAndFrameLabelData`.

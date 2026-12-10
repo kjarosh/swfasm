@@ -493,6 +493,17 @@ const STRUCTS: &[&str] = &[
     "SetTabIndex(depth: 1, tab_index: 0{})",
     "FileAttributes(action_script_3: false{})",
     r#"ImportAssets2(url: "a", assets: []{})"#,
+    "DefineFontAlignZones(font: 1, csm_table_hint: Thin, zones: []{})",
+    "DefineFontAlignZones(
+        font: 1,
+        csm_table_hint: Thin,
+        zones: [(data: [(coordinate: 0, range: 0), (coordinate: 0, range: 0)]{})],
+    )",
+    "DefineFontAlignZones(
+        font: 1,
+        csm_table_hint: Thin,
+        zones: [(data: [(coordinate: 0, range: 0{}), (coordinate: 0, range: 0)])],
+    )",
     "CsmTextSettings(text: 1{})",
     r#"SymbolClass([(character: 1, name: "a"{})])"#,
     "DefineScalingGrid(character: 1, splitter: (width: 1, height: 1){})",
@@ -4354,6 +4365,135 @@ fn do_abc() {
             0x00, 0x12, // header
         ]
     );
+}
+
+#[test]
+fn define_font_align_zones() {
+    assert_eq!(
+        compile_tags!(
+            "DefineFontAlignZones(
+                font: 0x1234,
+                csm_table_hint: Medium,
+                zones: [
+                    (
+                        data: [
+                            (coordinate: 1, range: 0.5),
+                            (coordinate: -2, range: 65504),
+                        ],
+                        mask_x: true,
+                        mask_y: true,
+                    ),
+                    (
+                        data: [
+                            (coordinate: 0, range: -0.0),
+                            (coordinate: 5.9604644775390625e-8, range: inf),
+                        ],
+                        mask_y: true,
+                    ),
+                ],
+            )"
+        ),
+        [
+            0x57, 0x12, // header: code 73, length 23
+            0x34, 0x12, // font ID
+            0x40, // CSM table hint
+            0x02, // zone #0: count of zone data
+            0x00, 0x3C, 0x00, 0x38, // data #0: 1, 0.5
+            0x00, 0xC0, 0xFF, 0x7B, // data #1: -2, 65504 (the largest)
+            0x03, // mask: X, Y
+            0x02, // zone #1: count of zone data
+            0x00, 0x00, 0x00, 0x80, // data #0: 0, -0
+            0x01, 0x00, 0x00, 0x7C, // data #1: 2^-24 (the smallest), infinity
+            0x02, // mask: Y
+        ]
+    );
+    // The zones default to none.
+    assert_eq!(
+        compile_tags!("DefineFontAlignZones(font: 1, csm_table_hint: Thin)"),
+        [0x43, 0x12, 0x01, 0x00, 0x00]
+    );
+}
+
+#[test]
+fn define_font_align_zones_value_errors() {
+    for value in ["0.1", "65520", "NaN"] {
+        assert_err!(
+            tag_err!(format!(
+                "DefineFontAlignZones(font: 1, csm_table_hint: Thin, zones: [
+                    (data: [(coordinate: 0, range: 0), (coordinate: 0, range: {value})]),
+                ])"
+            )),
+            format!(
+                "tag #1: zones: zone #0: data: zone data #1: range: {} is not representable as \
+                 a 16-bit floating point number",
+                value.parse::<f64>().unwrap()
+            )
+        );
+    }
+}
+
+#[test]
+fn define_font_align_zones_hints() {
+    for (hint, bits) in [("Thin", 0x00), ("Medium", 0x40), ("Thick", 0x80)] {
+        assert_eq!(
+            compile_tags!(format!(
+                "DefineFontAlignZones(font: 1, csm_table_hint: {hint}, zones: [])"
+            )),
+            [0x43, 0x12, 0x01, 0x00, bits],
+            "csm_table_hint: {hint}"
+        );
+    }
+}
+
+#[test]
+fn define_font_align_zones_masks() {
+    for (mask_x, mask_y, mask) in [
+        (false, false, 0),
+        (true, false, 1),
+        (false, true, 2),
+        (true, true, 3),
+    ] {
+        assert_eq!(
+            compile_tags!(format!(
+                "DefineFontAlignZones(
+                    font: 1,
+                    csm_table_hint: Thin,
+                    zones: [(
+                        data: [(coordinate: 0, range: 0), (coordinate: 0, range: 0)],
+                        mask_x: {mask_x},
+                        mask_y: {mask_y},
+                    )],
+                )"
+            )),
+            [
+                0x4D, 0x12, 0x01, 0x00, 0x00, 0x02, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+                mask,
+            ],
+            "mask_x: {mask_x}, mask_y: {mask_y}"
+        );
+    }
+}
+
+#[test]
+fn define_font_align_zones_data_count_errors() {
+    for (data, count) in [
+        ("", 0),
+        ("(coordinate: 0, range: 0)", 1),
+        (
+            "(coordinate: 0, range: 0), (coordinate: 0, range: 0), (coordinate: 0, range: 0)",
+            3,
+        ),
+    ] {
+        assert_err!(
+            tag_err!(format!(
+                "DefineFontAlignZones(font: 1, csm_table_hint: Thin, zones: [
+                    (data: [(coordinate: 0, range: 0), (coordinate: 0, range: 0)]),
+                    (data: [{data}]),
+                ])"
+            )),
+            format!("tag #1: zones: zone #1: data: expected 2 zone data, got {count}")
+        );
+    }
 }
 
 #[test]

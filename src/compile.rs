@@ -11,17 +11,20 @@ mod text;
 mod video;
 
 use crate::files::{FileProvider, NoFiles};
-use crate::source::{Color, Data, GridFit, ImportedAsset, NamedFrame, Rect, Swf, Tag};
+use crate::source::{
+    Color, CsmTableHint, Data, GridFit, ImportedAsset, NamedFrame, Rect, Swf, Tag,
+};
 use anyhow::{Context, Result, anyhow, bail};
+use half::f16;
 use place_object::PlaceObjectData;
 use ron::extensions::Extensions;
 use std::borrow::Cow;
 use std::fmt::Display;
 use swf::{
     ButtonSounds, CsmTextSettings, DefineBinaryData, DefineBitsJpeg3, DefineSceneAndFrameLabelData,
-    DoAbc2, DoAbc2Flag, ExportedAsset, FileAttributes, Fixed8, Fixed16, FrameLabel, FrameLabelData,
-    Header, NameCharacter, ProductInfo, Rectangle, RemoveObject, Sound, StartSound, SwfStr,
-    SymbolClassLink, TagCode, TextGridFit, Twips,
+    DoAbc2, DoAbc2Flag, ExportedAsset, FileAttributes, Fixed8, Fixed16, FontThickness, FrameLabel,
+    FrameLabelData, Header, NameCharacter, ProductInfo, Rectangle, RemoveObject, Sound, StartSound,
+    SwfStr, SymbolClassLink, TagCode, TextGridFit, Twips,
 };
 
 /// Compiles SWF files, with the settings that compiling depends on.
@@ -178,6 +181,16 @@ fn fixed16(value: f64) -> Result<Fixed16> {
         bail!("{value} is not representable as a 16.16 fixed point number");
     }
     Ok(fixed)
+}
+
+/// Converts a number to the bits of a 16-bit floating point number (`FLOAT16`),
+/// failing if it is not exactly representable.
+fn float16(value: f64) -> Result<u16> {
+    let float = f16::from_f64(value);
+    if float.to_f64() != value {
+        bail!("{value} is not representable as a 16-bit floating point number");
+    }
+    Ok(float.to_bits())
 }
 
 /// Converts bytes to a null-terminated `SwfStr`, failing if they contain a null
@@ -610,6 +623,27 @@ fn write_tag(tag: &Tag, swf_version: u8, compiler: &Compiler, output: &mut Vec<u
             data = read_data(abc, swf_version, compiler)?;
             swf::Tag::DoAbc(&data)
         }
+        Tag::DefineFontAlignZones {
+            font,
+            csm_table_hint,
+            zones,
+        } => swf::Tag::DefineFontAlignZones {
+            id: *font,
+            // TODO Maybe add support to the swf crate? It can't write 3, nor
+            // the reserved bits.
+            thickness: match csm_table_hint {
+                CsmTableHint::Thin => FontThickness::Thin,
+                CsmTableHint::Medium => FontThickness::Medium,
+                CsmTableHint::Thick => FontThickness::Thick,
+            },
+            zones: zones
+                .iter()
+                .enumerate()
+                .map(|(i, zone)| {
+                    font::convert_zone_record(zone).with_context(|| format!("zones: zone #{i}"))
+                })
+                .collect::<Result<_>>()?,
+        },
         Tag::CsmTextSettings {
             text,
             advanced_rendering,
