@@ -1,0 +1,44 @@
+// The same JPEG, defined by different tags.
+Swf(
+    version: 10,
+    stage: (width: 272, height: 104),
+    tags: [
+        FileAttributes(),
+
+        // The tables, shared by every DefineBits character of the SWF.
+        JpegTables(File("define_bits_jpeg_tables.bin")),
+
+        // A 64x64 pixel image, as a JPEG stripped of the tables above, and as
+        // a complete JPEG.
+        DefineBits(id: 1, data: File("define_bits_jpeg_image.bin")),
+        DefineBitsJpeg2(id: 2, data: File("define_bits_jpeg.jpg")),
+
+        // The image with alpha data: a zlib-compressed byte per pixel, from 0
+        // on the left to 252 on the right.
+        DefineBitsJpeg3(
+            id: 3,
+            data: File("define_bits_jpeg.jpg"),
+            alpha_data: File("define_bits_jpeg_alpha.bin"),
+        ),
+
+        // The characters are exported under names, so that ActionScript can
+        // attach them to movie clips.
+        ExportAssets([
+            (character: 1, name: "image1"),
+            (character: 2, name: "image2"),
+            (character: 3, name: "image3"),
+        ]),
+
+        DoAction(Rascal(r#"
+            for (var i = 1; i <= 3; i++) {
+                var clip = this.createEmptyMovieClip("clip" + i, i);
+                clip._x = 84 * i - 64;
+                clip._y = 20;
+                clip.attachBitmap(flash.display.BitmapData.loadBitmap("image" + i), 1);
+            }
+        "#)),
+
+        ShowFrame,
+        End,
+    ],
+)
