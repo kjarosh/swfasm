@@ -8,7 +8,17 @@ use swf::{FontAlignZone, FontInfo, FontInfoFlag, FontV1, SwfStr};
 
 /// Converts a `DefineFont` tag into an `swf::FontV1`.
 pub(super) fn convert_define_font(id: u16, glyphs: &[Shape], swf_version: u8) -> Result<FontV1> {
-    let glyphs = glyphs
+    let font = FontV1 {
+        id,
+        glyphs: convert_glyphs(glyphs)?,
+    };
+    check_offsets(&font, swf_version)?;
+    Ok(font)
+}
+
+/// Converts the shapes of glyphs (`GlyphShapeTable`).
+fn convert_glyphs(glyphs: &[Shape]) -> Result<Vec<Vec<swf::ShapeRecord>>> {
+    glyphs
         .iter()
         .enumerate()
         .map(|(i, glyph)| {
@@ -27,10 +37,7 @@ pub(super) fn convert_define_font(id: u16, glyphs: &[Shape], swf_version: u8) ->
                 .collect::<Result<Vec<_>>>()
                 .with_context(|| format!("glyphs: glyph #{i}"))
         })
-        .collect::<Result<Vec<_>>>()?;
-    let font = FontV1 { id, glyphs };
-    check_offsets(&font, swf_version)?;
-    Ok(font)
+        .collect()
 }
 
 /// Fails if the offset of a glyph does not fit in the 16 bits of the offset
