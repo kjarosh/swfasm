@@ -367,7 +367,7 @@ fn write_tag(tag: &Tag, swf_version: u8, compiler: &Compiler, output: &mut Vec<u
             swf::Tag::DoAction(&data)
         }
         Tag::DefineFontInfo(info) => {
-            swf::Tag::DefineFontInfo(Box::new(font::convert_define_font_info(info, swf_version)?))
+            swf::Tag::DefineFontInfo(Box::new(font::convert_define_font_info(info)?))
         }
         Tag::DefineSound {
             id,

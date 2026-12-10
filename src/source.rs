@@ -1453,9 +1453,7 @@ pub struct DefineFontInfo {
     /// Whether codes are stored in 16 bits instead of 8
     /// (`FontFlagsWideCodes`).
     ///
-    /// The swf crate always stores them in 16 bits from SWF 6, so setting it
-    /// to false there is an error. In 8 bits, codes larger than 255 are an
-    /// error.
+    /// In 8 bits, codes larger than 255 are an error.
     ///
     /// Defaults to true.
     #[serde(default = "default_true")]
