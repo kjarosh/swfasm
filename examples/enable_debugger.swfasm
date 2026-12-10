@@ -1,0 +1,12 @@
+// The EnableDebugger and EnableDebugger2 tags, with a password.
+Swf(
+    version: 10,
+    tags: [
+        FileAttributes(),
+        // The passwords are the MD5 hash of "password".
+        EnableDebugger(password: "5f4dcc3b5aa765d61d8327deb882cf99"),
+        EnableDebugger2(password: "5f4dcc3b5aa765d61d8327deb882cf99"),
+        ShowFrame,
+        End,
+    ],
+)
