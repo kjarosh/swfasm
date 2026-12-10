@@ -1,9 +1,10 @@
 //! Converts the font tags for the swf crate.
 
+use super::float16;
 use super::shape::convert_shape_record;
-use crate::source::{DefineFontInfo, Language, Shape};
+use crate::source::{DefineFontInfo, Language, Shape, ZoneData, ZoneRecord};
 use anyhow::{Context, Result, bail};
-use swf::{FontInfo, FontInfoFlag, FontV1, SwfStr};
+use swf::{FontAlignZone, FontInfo, FontInfoFlag, FontV1, SwfStr};
 
 /// Converts a `DefineFont` tag into an `swf::FontV1`.
 pub(super) fn convert_define_font(id: u16, glyphs: &[Shape], swf_version: u8) -> Result<FontV1> {
@@ -104,4 +105,37 @@ fn convert_language(language: Language) -> swf::Language {
         Language::SimplifiedChinese => swf::Language::SimplifiedChinese,
         Language::TraditionalChinese => swf::Language::TraditionalChinese,
     }
+}
+
+/// Converts a `ZONERECORD` into an `swf::FontAlignZone`.
+// TODO Maybe add support to the swf crate? It takes the raw bits of `FLOAT16`s,
+// and can't write another count of zone data, nor the reserved bits.
+pub(super) fn convert_zone_record(zone: &ZoneRecord) -> Result<FontAlignZone> {
+    let data = zone
+        .data
+        .iter()
+        .enumerate()
+        .map(|(i, data)| convert_zone_data(data).with_context(|| format!("data: zone data #{i}")))
+        .collect::<Result<Vec<_>>>()?;
+    let [(left, width), (bottom, height)] = data[..] else {
+        bail!("data: expected 2 zone data, got {}", data.len());
+    };
+    Ok(FontAlignZone {
+        left,
+        width,
+        bottom,
+        height,
+        has_x: zone.mask_x,
+        has_y: zone.mask_y,
+    })
+}
+
+/// Converts a `ZONEDATA` into the bits of its coordinate and range.
+fn convert_zone_data(data: &ZoneData) -> Result<(i16, i16)> {
+    Ok((
+        float16(data.coordinate)
+            .context("coordinate")?
+            .cast_signed(),
+        float16(data.range).context("range")?.cast_signed(),
+    ))
 }
