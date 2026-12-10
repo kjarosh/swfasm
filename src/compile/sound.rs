@@ -79,8 +79,8 @@ pub(super) fn convert_sound_stream_head(head: &SoundStreamHead) -> Result<swf::S
 /// Converts a `SOUNDINFO` record into an `swf::SoundInfo`.
 pub(super) fn convert_sound_info(sound_info: &SoundInfo) -> Result<swf::SoundInfo> {
     // TODO Maybe add support to the swf crate? It writes `SyncStop` and
-    // `SyncNoMultiple` as one value, `HasLoops` only when the loop count is
-    // larger than 1, and silently truncates the count of envelope points.
+    // `SyncNoMultiple` as one value, and `HasLoops` only when the loop count is
+    // larger than 1.
     let event = match (sound_info.sync_stop, sound_info.sync_no_multiple) {
         (false, false) => SoundEvent::Event,
         (false, true) => SoundEvent::Start,
