@@ -1,7 +1,7 @@
-//! Converts the `DefineFont` and `DefineFontInfo` tags for the swf crate.
+//! Converts the font tags for the swf crate.
 
 use super::shape::convert_shape_record;
-use crate::source::{DefineFontInfo, Shape};
+use crate::source::{DefineFontInfo, Language, Shape};
 use anyhow::{Context, Result, bail};
 use swf::{FontInfo, FontInfoFlag, FontV1, SwfStr};
 
@@ -57,8 +57,14 @@ fn check_offsets(font: &FontV1, swf_version: u8) -> Result<()> {
     Ok(())
 }
 
-/// Converts a `DefineFontInfo` tag into an `swf::FontInfo`.
-pub(super) fn convert_define_font_info(info: &DefineFontInfo) -> Result<FontInfo<'_>> {
+/// Converts a `DefineFontInfo` or `DefineFontInfo2` tag into an
+/// `swf::FontInfo`.
+pub(super) fn convert_define_font_info(info: &DefineFontInfo, version: u8) -> Result<FontInfo<'_>> {
+    // `DefineFontInfo` has no `LanguageCode`.
+    if version < 2 && info.language != Language::None {
+        bail!("language: DefineFontInfo cannot encode it, DefineFontInfo2 can");
+    }
+
     let codes = info
         .codes
         .iter()
@@ -80,10 +86,22 @@ pub(super) fn convert_define_font_info(info: &DefineFontInfo) -> Result<FontInfo
     flags.set(FontInfoFlag::HAS_WIDE_CODES, info.wide_codes);
     Ok(FontInfo {
         id: info.font,
-        version: 1,
+        version,
         name: SwfStr::from_bytes(&info.name.0),
         flags,
-        language: swf::Language::Unknown,
+        language: convert_language(info.language),
         code_table: codes,
     })
+}
+
+// TODO Maybe add support to the swf crate? It can't write other values.
+fn convert_language(language: Language) -> swf::Language {
+    match language {
+        Language::None => swf::Language::Unknown,
+        Language::Latin => swf::Language::Latin,
+        Language::Japanese => swf::Language::Japanese,
+        Language::Korean => swf::Language::Korean,
+        Language::SimplifiedChinese => swf::Language::SimplifiedChinese,
+        Language::TraditionalChinese => swf::Language::TraditionalChinese,
+    }
 }
