@@ -486,6 +486,7 @@ const STRUCTS: &[&str] = &[
     "DefineVideoStream(id: 1, num_frames: 0, width: 0, height: 0, codec: H263{})",
     r#"VideoFrame(stream: 1, frame: 0, data: InlineBytes(""){})"#,
     "ScriptLimits(max_recursion_depth: 0, timeout_seconds: 0{})",
+    "DefineFontInfo2(font: 1{})",
     r#"EnableDebugger2(password: "a"{})"#,
     "SetTabIndex(depth: 1, tab_index: 0{})",
     "FileAttributes(action_script_3: false{})",
@@ -3109,6 +3110,90 @@ fn define_font_info_code_errors() {
         tag_err!("DefineFontInfo(font: 1, wide_codes: false, codes: [0, 0x100])"),
         "tag #1: codes: code #1: 256 does not fit in 8 bits"
     );
+}
+
+#[test]
+fn define_font_info_language() {
+    // `None` is the default, so it's accepted.
+    assert_eq!(
+        compile_tags!("DefineFontInfo(font: 1, language: None)"),
+        [0x44, 0x03, 0x01, 0x00, 0x00, 0x01]
+    );
+    assert_err!(
+        tag_err!("DefineFontInfo(font: 1, language: Latin)"),
+        "tag #1: language: DefineFontInfo cannot encode it, DefineFontInfo2 can"
+    );
+}
+
+#[test]
+fn define_font_info_2() {
+    assert_eq!(
+        compile_tags!(
+            r#"DefineFontInfo2(
+                font: 0x1234,
+                name: "ab",
+                small_text: true,
+                italic: true,
+                bold: true,
+                language: Japanese,
+                codes: [0x41, 0x2000],
+            )"#
+        ),
+        [
+            0x8B, 0x0F, // header: code 62, length 11
+            0x34, 0x12, // font ID
+            0x02, 0x61, 0x62, // name
+            0x27, // flags: small text, italic, bold, wide codes
+            0x02, // language
+            0x41, 0x00, 0x00, 0x20, // codes
+        ]
+    );
+    // Codes in 8 bits.
+    assert_eq!(
+        compile_tags!(
+            "DefineFontInfo2(font: 1, italic: true, wide_codes: false, codes: [0x41, 0xFF])"
+        ),
+        [
+            0x87, 0x0F, // header: code 62, length 7
+            0x01, 0x00, // font ID
+            0x00, // name
+            0x04, // flags: italic
+            0x00, // language
+            0x41, 0xFF, // codes
+        ]
+    );
+}
+
+#[test]
+fn define_font_info_2_code_errors() {
+    assert_err!(
+        tag_err!("DefineFontInfo2(font: 1, wide_codes: false, codes: [0, 0x100])"),
+        "tag #1: codes: code #1: 256 does not fit in 8 bits"
+    );
+}
+
+#[test]
+fn define_font_info_2_languages() {
+    for (language, code) in [
+        ("None", 0),
+        ("Latin", 1),
+        ("Japanese", 2),
+        ("Korean", 3),
+        ("SimplifiedChinese", 4),
+        ("TraditionalChinese", 5),
+    ] {
+        assert_eq!(
+            compile_tags!(format!("DefineFontInfo2(font: 1, language: {language})")),
+            [
+                0x85, 0x0F, // header: code 62, length 5
+                0x01, 0x00, // font ID
+                0x00, // name
+                0x01, // flags: wide codes
+                code, // language
+            ],
+            "language: {language}"
+        );
+    }
 }
 
 #[test]

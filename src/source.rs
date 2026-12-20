@@ -513,6 +513,9 @@ pub enum Tag {
         timeout_seconds: u16,
     },
 
+    /// Gives a font a name, codes of its glyphs and a language (code 62).
+    DefineFontInfo2(DefineFontInfo),
+
     /// Identifies the SWF for a debugger (code 63).
     ///
     /// SWF19 doesn't document the tag. The data must be exactly 16 bytes.
@@ -1497,7 +1500,7 @@ pub struct GlyphEntry {
     pub advance: f64,
 }
 
-/// Information about a font, from a `DefineFontInfo` tag.
+/// Information about a font, from a `DefineFontInfo` or `DefineFontInfo2` tag.
 ///
 /// `FontFlagsANSI` and `FontFlagsShiftJIS` are written as 0.
 ///
@@ -1540,11 +1543,32 @@ pub struct DefineFontInfo {
     #[serde(default = "default_true")]
     pub wide_codes: bool,
 
+    /// `LanguageCode` (`DefineFontInfo2` only).
+    ///
+    /// `DefineFontInfo` has no `LanguageCode`, so languages other than `None`
+    /// are an error there.
+    ///
+    /// Defaults to `None`.
+    #[serde(default)]
+    pub language: Language,
+
     /// The codes of the glyphs (`CodeTable`).
     ///
     /// Their count is not stored: the table takes the rest of the tag.
     #[serde(default)]
     pub codes: Vec<u16>,
+}
+
+/// A language of a font, with its value in `LanguageCode`.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Deserialize)]
+pub enum Language {
+    #[default]
+    None = 0,
+    Latin = 1,
+    Japanese = 2,
+    Korean = 3,
+    SimplifiedChinese = 4,
+    TraditionalChinese = 5,
 }
 
 /// A format of sound data, with its value in `SoundFormat`.

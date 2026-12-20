@@ -380,7 +380,7 @@ fn write_tag(tag: &Tag, swf_version: u8, compiler: &Compiler, output: &mut Vec<u
             swf::Tag::DoAction(&data)
         }
         Tag::DefineFontInfo(info) => {
-            swf::Tag::DefineFontInfo(Box::new(font::convert_define_font_info(info)?))
+            swf::Tag::DefineFontInfo(Box::new(font::convert_define_font_info(info, 1)?))
         }
         Tag::DefineSound {
             id,
@@ -583,6 +583,9 @@ fn write_tag(tag: &Tag, swf_version: u8, compiler: &Compiler, output: &mut Vec<u
             max_recursion_depth: *max_recursion_depth,
             timeout_in_seconds: *timeout_seconds,
         },
+        Tag::DefineFontInfo2(info) => {
+            swf::Tag::DefineFontInfo(Box::new(font::convert_define_font_info(info, 2)?))
+        }
         Tag::DebugId(debug_id) => {
             data = read_data(debug_id, swf_version, compiler)?;
             let debug_id = <[u8; 16]>::try_from(&data[..])
