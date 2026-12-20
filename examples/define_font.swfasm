@@ -77,6 +77,41 @@ Swf(
             ],
         ),
 
+        // A font with a language, which DefineFontInfo2 stores.
+        DefineFont(
+            id: 4,
+            glyphs: [
+                // A diamond.
+                (records: [
+                    StyleChange(move_to: (x: 0, y: -20), fill_style_1: 1),
+                    StraightEdge(dx: 20, dy: -20),
+                    StraightEdge(dx: 20, dy: 20),
+                    StraightEdge(dx: -20, dy: 20),
+                    StraightEdge(dx: -20, dy: -20),
+                ]),
+            ],
+        ),
+        DefineFontInfo2(
+            font: 4,
+            name: "Diamond",
+            language: Latin,
+            codes: [65],
+        ),
+
+        // A text with the glyph of that font in green.
+        DefineText(
+            id: 5,
+            bounds: (y: -40, width: 50, height: 40),
+            records: [
+                (
+                    font: 4,
+                    color: "#008000",
+                    height: 40,
+                    glyphs: [(index: 0, advance: 50)],
+                ),
+            ],
+        ),
+
         // Places both texts on the stage, one below the other.
         PlaceObject2(
             depth: 1,
@@ -87,6 +122,13 @@ Swf(
             depth: 2,
             character: 3,
             matrix: (translate_x: 175, translate_y: 280),
+        ),
+
+        // Places the text of the diamond below them.
+        PlaceObject2(
+            depth: 3,
+            character: 5,
+            matrix: (translate_x: 175, translate_y: 340),
         ),
         ShowFrame,
         End,
