@@ -12,12 +12,11 @@ mod video;
 
 use crate::files::{FileProvider, NoFiles};
 use crate::source::{
-    Color, CsmTableHint, Data, GridFit, ImportedAsset, NamedFrame, Rect, Swf, Tag,
+    Color, CsmTableHint, Data, GridFit, ImportedAsset, NamedFrame, Rect, Swf, Tag, ron_extentions,
 };
 use anyhow::{Context, Result, anyhow, bail};
 use half::f16;
 use place_object::PlaceObjectData;
-use ron::extensions::Extensions;
 use std::borrow::Cow;
 use std::fmt::Display;
 use swf::{
@@ -119,7 +118,7 @@ impl<'a> Compiler<'a> {
     /// ```
     pub fn parse(&self, text: &str) -> Result<Swf> {
         Ok(ron::Options::default()
-            .with_default_extension(Extensions::IMPLICIT_SOME | Extensions::UNWRAP_VARIANT_NEWTYPES)
+            .with_default_extension(ron_extentions())
             .from_str(text)?)
     }
 

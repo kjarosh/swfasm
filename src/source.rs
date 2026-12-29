@@ -5,16 +5,23 @@
 //!
 //! They are lowered into `swf` crate types by [`Compiler`](crate::Compiler).
 
+use ron::extensions::Extensions;
 use serde::de::{self, Error, Visitor};
-use serde::{Deserialize, Deserializer};
+use serde::ser::SerializeStructVariant;
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use std::borrow::Cow;
 use std::fmt;
 use swf::{Encoding, SwfStr, TagCode};
 
+/// the RON extentions used for parsing and serializing swfasm source
+pub fn ron_extentions() -> Extensions {
+    Extensions::IMPLICIT_SOME | Extensions::UNWRAP_VARIANT_NEWTYPES
+}
+
 /// A SWF file: its header and tags.
 ///
 /// This is the root of a `.swfasm` source, written as `Swf(...)`.
-#[derive(Debug, Deserialize)]
+#[derive(Debug, PartialEq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct Swf {
     /// The SWF version.
@@ -67,7 +74,7 @@ fn default_stage() -> Rect {
 ///
 /// Variants are named after the SWF tags they write, except for `Raw`, which
 /// writes a tag with an arbitrary code and body.
-#[derive(Debug, Deserialize)]
+#[derive(Debug, PartialEq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub enum Tag {
     /// Marks the end of the tag list (code 0).
@@ -760,7 +767,7 @@ impl Tag {
 /// rectangle (`x`, `x + width`, `y` and `y + height`) are stored as 31-bit
 /// signed numbers of twips, so they must be between -53687091.2 and
 /// 53687091.15. Values that are not representable are an error.
-#[derive(Debug, PartialEq, Deserialize)]
+#[derive(Debug, PartialEq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct Rect {
     /// The left edge.
@@ -801,7 +808,7 @@ pub struct Rect {
 ///     ),
 /// )
 /// ```
-#[derive(Debug, Deserialize)]
+#[derive(Debug, PartialEq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct DefineShape {
     /// The character ID.
@@ -829,7 +836,7 @@ pub struct DefineShape {
 }
 
 /// A shape without styles (`SHAPE`).
-#[derive(Debug, Deserialize)]
+#[derive(Debug, PartialEq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct Shape {
     /// The shape records.
@@ -840,7 +847,7 @@ pub struct Shape {
 }
 
 /// A shape with its fill and line styles (`SHAPEWITHSTYLE`).
-#[derive(Debug, Default, Deserialize)]
+#[derive(Debug, PartialEq, Default, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct ShapeWithStyle {
     /// The fill styles.
@@ -865,7 +872,7 @@ pub struct ShapeWithStyle {
 }
 
 /// A fill style (`FILLSTYLE`).
-#[derive(Debug, PartialEq, Deserialize)]
+#[derive(Debug, PartialEq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub enum FillStyle {
     /// A solid fill (type 0x00).
@@ -925,7 +932,7 @@ fn default_true() -> bool {
 }
 
 /// A gradient (`GRADIENT`).
-#[derive(Debug, PartialEq, Deserialize)]
+#[derive(Debug, PartialEq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct Gradient {
     /// `GradientMatrix`.
@@ -954,7 +961,7 @@ pub struct Gradient {
 }
 
 /// A `SpreadMode` of a gradient, with its value.
-#[derive(Debug, Default, Clone, Copy, PartialEq, Deserialize)]
+#[derive(Debug, Default, Clone, Copy, PartialEq, Deserialize, Serialize)]
 pub enum GradientSpread {
     #[default]
     Pad = 0,
@@ -963,7 +970,7 @@ pub enum GradientSpread {
 }
 
 /// An `InterpolationMode` of a gradient, with its value.
-#[derive(Debug, Default, Clone, Copy, PartialEq, Deserialize)]
+#[derive(Debug, Default, Clone, Copy, PartialEq, Deserialize, Serialize)]
 pub enum GradientInterpolation {
     #[default]
     Rgb = 0,
@@ -971,7 +978,7 @@ pub enum GradientInterpolation {
 }
 
 /// A gradient record (`GRADRECORD`).
-#[derive(Debug, PartialEq, Deserialize)]
+#[derive(Debug, PartialEq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct GradientRecord {
     /// `Ratio`.
@@ -982,7 +989,7 @@ pub struct GradientRecord {
 }
 
 /// A line style (`LINESTYLE`).
-#[derive(Debug, PartialEq, Deserialize)]
+#[derive(Debug, PartialEq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct LineStyle {
     /// The width, in pixels.
@@ -1001,7 +1008,7 @@ pub struct LineStyle {
 /// The deltas of edges are in pixels, stored in twips in at most 17 bits, so
 /// they must be multiples of 0.05 between -3276.8 and 3276.75. Values that are
 /// not representable are an error.
-#[derive(Debug, PartialEq, Deserialize)]
+#[derive(Debug, PartialEq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub enum ShapeRecord {
     /// A style change record (`STYLECHANGERECORD`).
@@ -1084,7 +1091,7 @@ pub enum ShapeRecord {
 }
 
 /// A point, in pixels.
-#[derive(Debug, PartialEq, Deserialize)]
+#[derive(Debug, PartialEq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct Point {
     pub x: f64,
@@ -1100,7 +1107,7 @@ pub struct Point {
 /// PlaceObject2(depth: 1, character: 2, name: "clip")
 /// PlaceObject3(depth: 1, character: 2, blend_mode: Multiply)
 /// ```
-#[derive(Debug, Deserialize)]
+#[derive(Debug, PartialEq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct PlaceObject {
     /// The depth of the character.
@@ -1178,7 +1185,7 @@ pub struct PlaceObject {
 }
 
 /// A `BlendMode`, with its value, in `PlaceObject3`.
-#[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Deserialize, Serialize)]
 pub enum BlendMode {
     Normal = 0,
     Layer = 2,
@@ -1208,7 +1215,7 @@ pub enum BlendMode {
 ///
 /// Scale and rotate/skew values are written only when they differ from the
 /// identity matrix.
-#[derive(Debug, PartialEq, Deserialize)]
+#[derive(Debug, PartialEq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct Matrix {
     /// The horizontal scale.
@@ -1343,6 +1350,26 @@ impl<'de> Deserialize<'de> for Color {
     }
 }
 
+impl Serialize for Color {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: Serializer,
+    {
+        /// A color written as an enum variant, named like the outer type for
+        /// the errors.
+        #[derive(Serialize)]
+        enum Color {
+            Rgb(u8, u8, u8),
+            Rgba(u8, u8, u8, u8),
+        }
+        if let Some(a) = self.a {
+            return Color::Rgba(self.r, self.g, self.b, a).serialize(serializer);
+        } else {
+            return Color::Rgb(self.r, self.g, self.b).serialize(serializer);
+        }
+    }
+}
+
 /// A color transform (`CXFORM` or `CXFORMWITHALPHA`): each color component is
 /// multiplied by its `_mult` term, and then its `_add` term is added to it.
 ///
@@ -1353,7 +1380,7 @@ impl<'de> Deserialize<'de> for Color {
 ///
 /// Multiplication terms are written only when one of them is not 1, and
 /// addition terms only when one of them is not 0.
-#[derive(Debug, PartialEq, Deserialize)]
+#[derive(Debug, PartialEq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct ColorTransform {
     /// Defaults to 1.
@@ -1394,7 +1421,7 @@ fn one() -> f64 {
 }
 
 /// An event handler of a sprite (`CLIPACTIONRECORD`).
-#[derive(Debug, Deserialize)]
+#[derive(Debug, PartialEq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct ClipAction {
     /// The events that run the actions.
@@ -1413,7 +1440,7 @@ pub struct ClipAction {
 }
 
 /// An event of a sprite, with the value of its flag in `CLIPEVENTFLAGS`.
-#[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Deserialize, Serialize)]
 pub enum ClipEvent {
     Load = 1 << 0,
     EnterFrame = 1 << 1,
@@ -1437,7 +1464,7 @@ pub enum ClipEvent {
 }
 
 /// A record of a button (`BUTTONRECORD`).
-#[derive(Debug, Deserialize)]
+#[derive(Debug, PartialEq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct ButtonRecord {
     /// The states of the record, written as its flags.
@@ -1465,7 +1492,7 @@ pub struct ButtonRecord {
 }
 
 /// A state of a button, with the value of its flag in `BUTTONRECORD`.
-#[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Deserialize, Serialize)]
 pub enum ButtonState {
     /// `ButtonStateUp`.
     Up = 1 << 0,
@@ -1494,7 +1521,7 @@ pub enum ButtonState {
 ///     ],
 /// )
 /// ```
-#[derive(Debug, Deserialize)]
+#[derive(Debug, PartialEq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct DefineText {
     /// The character ID.
@@ -1522,7 +1549,7 @@ pub struct DefineText {
 ///
 /// The optional fields are written only when set, along with the flags saying
 /// that they are present.
-#[derive(Debug, Deserialize)]
+#[derive(Debug, PartialEq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct TextRecord {
     /// The character ID of the font (`FontID`).
@@ -1571,7 +1598,7 @@ pub struct TextRecord {
 }
 
 /// A glyph (`GLYPHENTRY`), in a text record.
-#[derive(Debug, Deserialize)]
+#[derive(Debug, PartialEq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct GlyphEntry {
     /// The index of the glyph in the font (`GlyphIndex`).
@@ -1600,7 +1627,7 @@ pub struct GlyphEntry {
 ///     initial_text: "Hello!",
 /// )
 /// ```
-#[derive(Debug, Deserialize)]
+#[derive(Debug, PartialEq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct DefineEditText {
     /// The character ID.
@@ -1705,7 +1732,7 @@ pub struct DefineEditText {
 /// in pixels, stored in twips as 16-bit signed numbers, so they must be
 /// multiples of 0.05 between -1638.4 and 1638.35. Values that are not
 /// representable are an error.
-#[derive(Debug, Deserialize)]
+#[derive(Debug, PartialEq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct EditTextLayout {
     /// `Align`.
@@ -1740,7 +1767,7 @@ pub struct EditTextLayout {
 }
 
 /// An `Align` of a text field, with its value.
-#[derive(Debug, Default, Clone, Copy, PartialEq, Deserialize)]
+#[derive(Debug, Default, Clone, Copy, PartialEq, Deserialize, Serialize)]
 pub enum TextAlign {
     #[default]
     Left = 0,
@@ -1756,7 +1783,7 @@ pub enum TextAlign {
 /// ```ron
 /// DefineFontInfo(font: 1, name: "_sans", bold: true, codes: [65, 66])
 /// ```
-#[derive(Debug, Deserialize)]
+#[derive(Debug, PartialEq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct DefineFontInfo {
     /// The character ID of the font.
@@ -1809,7 +1836,7 @@ pub struct DefineFontInfo {
 }
 
 /// A language of a font, with its value in `LanguageCode`.
-#[derive(Debug, Default, Clone, Copy, PartialEq, Deserialize)]
+#[derive(Debug, Default, Clone, Copy, PartialEq, Deserialize, Serialize)]
 pub enum Language {
     #[default]
     None = 0,
@@ -1821,7 +1848,7 @@ pub enum Language {
 }
 
 /// A format of sound data, with its value in `SoundFormat`.
-#[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Deserialize, Serialize)]
 pub enum SoundFormat {
     /// Uncompressed, native-endian.
     UncompressedNativeEndian = 0,
@@ -1858,7 +1885,7 @@ pub enum SoundFormat {
 }
 
 /// A sampling rate of sound, with its value in `SoundRate`.
-#[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Deserialize, Serialize)]
 pub enum SoundRate {
     /// 5.5 kHz.
     Khz5_5 = 0,
@@ -1874,7 +1901,7 @@ pub enum SoundRate {
 }
 
 /// A size of sound samples, with its value in `SoundSize`.
-#[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Deserialize, Serialize)]
 pub enum SoundSize {
     /// `snd8Bit`.
     Bits8 = 0,
@@ -1884,7 +1911,7 @@ pub enum SoundSize {
 }
 
 /// A number of sound channels, with its value in `SoundType`.
-#[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Deserialize, Serialize)]
 pub enum SoundType {
     /// `sndMono`.
     Mono = 0,
@@ -1911,7 +1938,7 @@ pub enum SoundType {
 ///     latency_seek: 0,
 /// )
 /// ```
-#[derive(Debug, Deserialize)]
+#[derive(Debug, PartialEq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct SoundStreamHead {
     /// `PlaybackSoundRate`.
@@ -1947,7 +1974,7 @@ pub struct SoundStreamHead {
 ///
 /// The optional fields are written only when set, along with the flags saying
 /// that they are present.
-#[derive(Debug, Default, Deserialize)]
+#[derive(Debug, PartialEq, Default, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct SoundInfo {
     /// `SyncStop`.
@@ -1979,7 +2006,7 @@ pub struct SoundInfo {
 }
 
 /// A point of a sound envelope (`SOUNDENVELOPE`).
-#[derive(Debug, Deserialize)]
+#[derive(Debug, PartialEq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct SoundEnvelope {
     /// `Pos44`.
@@ -1999,7 +2026,7 @@ pub struct SoundEnvelope {
 /// one. It is stored in 16 bits, so records other than the last one that are
 /// larger than 65535 bytes (with more than 65531 bytes of actions) are an
 /// error.
-#[derive(Debug, Deserialize)]
+#[derive(Debug, PartialEq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct ButtonCondAction {
     /// The conditions of the action, written as their flags.
@@ -2019,7 +2046,7 @@ pub struct ButtonCondAction {
 
 /// A condition of a button action, with the value of its flag in the
 /// conditions of `BUTTONCONDACTION`, read as a little-endian `UI16`.
-#[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Deserialize, Serialize)]
 pub enum ButtonCondition {
     /// `CondIdleToOverUp`.
     IdleToOverUp = 1 << 0,
@@ -2050,7 +2077,7 @@ pub enum ButtonCondition {
 }
 
 /// The sound of a state transition of a button, in `DefineButtonSound`.
-#[derive(Debug, Deserialize)]
+#[derive(Debug, PartialEq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct ButtonSound {
     /// The character ID of the sound (`ButtonSoundChar`).
@@ -2076,7 +2103,7 @@ pub struct ButtonSound {
 ///     codec: ScreenVideo,
 /// ),
 /// ```
-#[derive(Debug, Deserialize)]
+#[derive(Debug, PartialEq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct DefineVideoStream {
     /// The character ID.
@@ -2113,7 +2140,7 @@ pub struct DefineVideoStream {
 /// ```ron
 /// VideoFrame(stream: 1, frame: 0, data: File("frame0.bin")),
 /// ```
-#[derive(Debug, Deserialize)]
+#[derive(Debug, PartialEq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct VideoFrame {
     /// The character ID of the video stream (`StreamID`).
@@ -2127,7 +2154,7 @@ pub struct VideoFrame {
 }
 
 /// The deblocking filter.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Deserialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Deserialize, Serialize)]
 pub enum VideoDeblocking {
     /// Use the filter of the video packets (0).
     #[default]
@@ -2151,7 +2178,7 @@ pub enum VideoDeblocking {
 
 /// The codec of the frames of a video stream, from `CodecID` in
 /// `DefineVideoStream`.
-#[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Deserialize, Serialize)]
 pub enum VideoCodec {
     /// No codec (0), which SWF19 doesn't define.
     None,
@@ -2187,7 +2214,7 @@ pub enum VideoCodec {
 /// // A named anchor.
 /// FrameLabel(label: "start", anchor: true),
 /// ```
-#[derive(Debug, PartialEq)]
+#[derive(Debug, PartialEq, Serialize)]
 pub struct FrameLabel {
     /// The label.
     pub label: NullTerminatedSwfString,
@@ -2241,7 +2268,7 @@ impl<'de> Deserialize<'de> for FrameLabel {
 }
 
 /// A font, from a `DefineFont2` tag.
-#[derive(Debug, Deserialize)]
+#[derive(Debug, PartialEq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct DefineFont2 {
     /// The character ID.
@@ -2326,7 +2353,7 @@ pub struct DefineFont2 {
 }
 
 /// The layout of a font, in `DefineFont2`.
-#[derive(Debug, Deserialize)]
+#[derive(Debug, PartialEq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct FontLayout {
     /// `FontAscent`.
@@ -2373,7 +2400,7 @@ pub struct FontLayout {
 /// A kerning record (`KERNINGRECORD`), in a font layout.
 ///
 /// The codes are stored like the codes of the glyphs of the font.
-#[derive(Debug, Deserialize)]
+#[derive(Debug, PartialEq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct KerningRecord {
     /// `FontKerningCode1`.
@@ -2387,7 +2414,7 @@ pub struct KerningRecord {
 }
 
 /// A character exported under a name, in `ExportAssets`.
-#[derive(Debug, Deserialize)]
+#[derive(Debug, PartialEq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct ExportedAsset {
     /// The ID of the character to export.
@@ -2398,7 +2425,7 @@ pub struct ExportedAsset {
 }
 
 /// A character imported by a name, in `ImportAssets` and `ImportAssets2`.
-#[derive(Debug, Deserialize)]
+#[derive(Debug, PartialEq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct ImportedAsset {
     /// The ID to give to the character.
@@ -2409,7 +2436,7 @@ pub struct ImportedAsset {
 }
 
 /// How the glyphs should be fit to the pixel grid.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Deserialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Deserialize, Serialize)]
 pub enum GridFit {
     /// No fitting (0).
     #[default]
@@ -2423,7 +2450,7 @@ pub enum GridFit {
 }
 
 /// A `CSMTableHint` of a font, in `DefineFontAlignZones`.
-#[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Deserialize, Serialize)]
 pub enum CsmTableHint {
     /// Thin (0).
     Thin,
@@ -2436,7 +2463,7 @@ pub enum CsmTableHint {
 }
 
 /// The alignment zones of a glyph (`ZONERECORD`), in `DefineFontAlignZones`.
-#[derive(Debug, Deserialize)]
+#[derive(Debug, PartialEq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct ZoneRecord {
     /// The alignment zones (`ZoneData`).
@@ -2459,7 +2486,7 @@ pub struct ZoneRecord {
 /// The values are stored as 16-bit floating point numbers (`FLOAT16`), so they
 /// must be exactly representable as them: e.g. `0.1` is not representable, but
 /// `0.125` is. Values that are not representable are an error.
-#[derive(Debug, Deserialize)]
+#[derive(Debug, PartialEq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct ZoneData {
     /// `AlignmentCoordinate`.
@@ -2470,7 +2497,7 @@ pub struct ZoneData {
 }
 
 /// A named frame, in `DefineSceneAndFrameLabelData`.
-#[derive(Debug, Deserialize)]
+#[derive(Debug, PartialEq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct NamedFrame {
     /// The number of the frame, counted from 0.
@@ -2481,7 +2508,7 @@ pub struct NamedFrame {
 }
 
 /// A character with the name of a class, in `SymbolClass`.
-#[derive(Debug, Deserialize)]
+#[derive(Debug, PartialEq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct SymbolClassLink {
     /// The ID of the character.
@@ -2578,6 +2605,27 @@ impl<'de> Deserialize<'de> for SwfString {
 }
 
 /// An error indicating that an interior nul byte was found.
+impl Serialize for SwfString {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: Serializer,
+    {
+        /// A string written as an enum variant, named like the outer type for
+        /// the errors.
+        #[derive(Serialize)]
+        #[serde(deny_unknown_fields)]
+        enum SwfString {
+            Bytes(Bytes),
+        }
+        if let Ok(string) = str::from_utf8(&self.0) {
+            return serializer.serialize_str(string);
+        } else {
+            let encoded = SwfString::Bytes(Bytes(self.0.to_owned()));
+            return encoded.serialize(serializer);
+        }
+    }
+}
+
 #[derive(Debug, Default, PartialEq)]
 pub struct NulError;
 
@@ -2614,8 +2662,17 @@ impl<'de> Deserialize<'de> for NullTerminatedSwfString {
     }
 }
 
+impl Serialize for NullTerminatedSwfString {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: Serializer,
+    {
+        return self.0.serialize(serializer);
+    }
+}
+
 /// Binary data.
-#[derive(Debug, PartialEq, Deserialize)]
+#[derive(Debug, PartialEq, Deserialize, Serialize)]
 pub enum Data {
     /// Inline bytes.
     InlineBytes(Bytes),
@@ -2707,6 +2764,15 @@ impl<'de> Deserialize<'de> for Bytes {
         }
 
         deserializer.deserialize_any(BytesVisitor)
+    }
+}
+
+impl Serialize for Bytes {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: Serializer,
+    {
+        return serializer.collect_seq(self.0.iter().copied().map(|byte| format!("{:02X}", byte)));
     }
 }
 
@@ -2824,6 +2890,30 @@ impl<'de> Deserialize<'de> for Rascal {
     }
 }
 
+impl Serialize for Rascal {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: Serializer,
+    {
+        let mut variant = serializer.serialize_struct_variant("Rascal", 0, "Rascal", 4)?;
+        match self.source {
+            ScriptSource::File(ref name) => variant.serialize_field("file", name)?,
+            ScriptSource::Inline(ref content) => variant.serialize_field("source", content)?,
+        }
+        if let Some(version) = self.swf_version {
+            variant.serialize_field("swf_version", &version)?
+        } else {
+            variant.skip_field("swf_version")?;
+        }
+        variant.serialize_field("fold_constants", &self.fold_constants)?;
+        variant.serialize_field(
+            "promote_variables_to_registers",
+            &self.promote_variables_to_registers,
+        )?;
+        return variant.end();
+    }
+}
+
 /// ActionScript 3 scripts, compiled by asc into a single ABC file.
 ///
 /// ```ron
@@ -2910,9 +3000,27 @@ impl<'de> Deserialize<'de> for Asc {
     }
 }
 
+impl Serialize for Asc {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: Serializer,
+    {
+        let mut variant = serializer.serialize_struct_variant("Asc", 0, "Asc", 4)?;
+        match self.source {
+            ScriptSource::File(ref name) => variant.serialize_field("file", name)?,
+            ScriptSource::Inline(ref content) => variant.serialize_field("source", content)?,
+        }
+        variant.serialize_field("scripts", &self.scripts)?;
+        variant.serialize_field("optimize", &self.optimize)?;
+        variant.serialize_field("debug", &self.debug)?;
+        return variant.end();
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use serde::de::DeserializeOwned;
 
     fn parse_bytes(text: &str) -> Result<Vec<u8>, String> {
         ron::from_str::<Bytes>(text)
@@ -2961,5 +3069,85 @@ mod tests {
         assert!(parse_err(r#"["01", "zz"]"#).contains("invalid hex digit 'z'"));
         assert!(parse_err("1").contains("a hex string or a list of hex strings"));
         assert!(parse_bytes("[1]").is_err());
+    }
+
+    fn assert_round_trip<T>(value: T)
+    where
+        T: Serialize + DeserializeOwned + std::fmt::Debug + std::cmp::PartialEq,
+    {
+        let string = ron::Options::default()
+            .with_default_extension(ron_extentions())
+            .to_string(&value)
+            .expect("serialized");
+        let new_value = ron::Options::default()
+            .with_default_extension(ron_extentions())
+            .from_str::<T>(&string)
+            .expect(&format!("'{}' deserialized", string));
+        assert_eq!(value, new_value);
+    }
+
+    #[test]
+    fn serialize_deserialize_round_trip() {
+        assert_round_trip(Color {
+            r: 255,
+            g: 255,
+            b: 255,
+            a: None,
+        });
+        assert_round_trip(Color {
+            r: 255,
+            g: 255,
+            b: 255,
+            a: Some(255),
+        });
+        assert_round_trip(SwfString(b"string".to_vec()));
+        assert_round_trip(SwfString(b"string\xFF".to_vec()));
+        assert_round_trip(NullTerminatedSwfString(SwfString(b"string".to_vec())));
+        assert_round_trip(NullTerminatedSwfString(SwfString(b"string\xFF".to_vec())));
+        assert_round_trip(Bytes(b"string\xFF".to_vec()));
+        assert_round_trip(Rascal {
+            source: ScriptSource::File("script.as".to_string()),
+            swf_version: Some(9),
+            fold_constants: true,
+            promote_variables_to_registers: true,
+        });
+        assert_round_trip(Rascal {
+            source: ScriptSource::File("script.as".to_string()),
+            swf_version: None,
+            fold_constants: true,
+            promote_variables_to_registers: true,
+        });
+        assert_round_trip(Rascal {
+            source: ScriptSource::Inline(
+                r#"
+                    function greet(name) {
+                        trace("hello from " + name);
+                    }
+                    greet("SWF 6");"#
+                    .to_string(),
+            ),
+            swf_version: Some(9),
+            fold_constants: true,
+            promote_variables_to_registers: true,
+        });
+        assert_round_trip(Asc {
+            source: ScriptSource::File("script.as".to_string()),
+            scripts: vec!["obj1.as".to_string(), "obj2.as".to_string()],
+            optimize: true,
+            debug: false,
+        });
+        assert_round_trip(Asc {
+            source: ScriptSource::Inline(
+                r#"
+                    function greet(name) {
+                        trace("hello from " + name);
+                    }
+                    greet("SWF 6");"#
+                    .to_string(),
+            ),
+            scripts: vec![],
+            optimize: true,
+            debug: false,
+        });
     }
 }
