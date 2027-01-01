@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 use swfasm::Compiler;
 use swfasm::asc::{AscConfig, AscFile};
 use swfasm::files::Directory;
+use swfasm::source::ron_extentions;
 use walkdir::WalkDir;
 
 fn main() {
@@ -30,6 +31,27 @@ fn main() {
     libtest_mimic::run(&args, trials).exit()
 }
 
+fn check_serializaion_round_trip(source: &String) -> Result<(), Failed> {
+    let swf = Compiler::new()
+        .parse(source)
+        .map_err(|e| format!("{e:#}"))?;
+    let serialized_source = ron::Options::default()
+        .with_default_extension(ron_extentions())
+        .to_string(&swf)?;
+    let deserialized_swf = Compiler::new()
+        .parse(&serialized_source)
+        .map_err(|e| format!("{e:#}"))?;
+    if deserialized_swf != swf {
+        return Err(format!(
+            "the serialized source ({}) deserialize to the wrong SWF {:?}",
+            serialized_source, deserialized_swf
+        )
+        .into());
+    } else {
+        return Ok(());
+    }
+}
+
 fn run_test(source_path: &Path) -> Result<(), Failed> {
     let expected_path = source_path.with_extension("swf");
     let regenerate = || {
@@ -40,6 +62,8 @@ fn run_test(source_path: &Path) -> Result<(), Failed> {
     };
 
     let source = std::fs::read_to_string(source_path)?;
+    check_serializaion_round_trip(&source)?;
+
     let files = Directory::new(source_path.parent().unwrap());
     let asc_dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("vendor/asc");
     let asc = AscConfig {
