@@ -5,7 +5,7 @@
 //!
 //! They are lowered into `swf` crate types by [`Compiler`](crate::Compiler).
 
-use serde::de::{self, Visitor};
+use serde::de::{self, Error, Visitor};
 use serde::{Deserialize, Deserializer};
 use std::borrow::Cow;
 use std::fmt;
@@ -2213,7 +2213,8 @@ impl<'de> Deserialize<'de> for FrameLabel {
 
             fn visit_str<E: de::Error>(self, label: &str) -> Result<FrameLabel, E> {
                 Ok(FrameLabel {
-                    label: NullTerminatedSwfString::new(SwfString(label.as_bytes().to_vec()))?,
+                    label: NullTerminatedSwfString::new(SwfString(label.as_bytes().to_vec()))
+                        .map_err(E::custom)?,
                     anchor: false,
                 })
             }
@@ -2576,6 +2577,16 @@ impl<'de> Deserialize<'de> for SwfString {
     }
 }
 
+/// An error indicating that an interior nul byte was found.
+#[derive(Debug, Default, PartialEq)]
+pub struct NulError;
+
+impl fmt::Display for NulError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("null-terminated strings must not contain null bytes")
+    }
+}
+
 /// A null-terminated string (`STRING`), written as a [`SwfString`].
 ///
 /// It must not contain null bytes, as the first one would end it early.
@@ -2584,11 +2595,9 @@ pub struct NullTerminatedSwfString(SwfString);
 
 impl NullTerminatedSwfString {
     /// Wraps a string, failing if it contains a null byte.
-    fn new<E: de::Error>(string: SwfString) -> Result<Self, E> {
+    pub fn new(string: SwfString) -> Result<Self, NulError> {
         if string.0.contains(&0) {
-            return Err(E::custom(
-                "null-terminated strings must not contain null bytes",
-            ));
+            return Err(NulError);
         }
         Ok(Self(string))
     }
@@ -2601,7 +2610,7 @@ impl NullTerminatedSwfString {
 
 impl<'de> Deserialize<'de> for NullTerminatedSwfString {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        Self::new(SwfString::deserialize(deserializer)?)
+        Self::new(SwfString::deserialize(deserializer)?).map_err(<D as Deserializer>::Error::custom)
     }
 }
 
