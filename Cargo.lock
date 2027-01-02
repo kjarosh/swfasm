@@ -91,15 +91,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "bitstream-io"
-version = "4.10.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7eff00be299a18769011411c9def0d827e8f2d7bf0c3dbf53633147a8867fd1f"
-dependencies = [
- "no_std_io2",
-]
-
-[[package]]
 name = "bitter"
 version = "0.9.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -408,15 +399,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "743fb55ba31b18fb1ecef6bdc9aa2743314978ac084044301a7eee33fb99a20d"
 
 [[package]]
-name = "no_std_io2"
-version = "0.9.4"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "418abd1b6d34fbf6cae440dc874771b0525a604428704c76e48b29a5e67b8003"
-dependencies = [
- "memchr",
-]
-
-[[package]]
 name = "num-bigint"
 version = "0.4.8"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -505,14 +487,14 @@ checksum = "f8dcc9c7d52a811697d2151c701e0d08956f92b0e24136cf4cf27b57a6a0d9bf"
 
 [[package]]
 name = "rascal"
-version = "0.3.6"
+version = "0.3.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ba78442f12cbfa28edad7c0f1e02c370cb2d985fb7de98962e2c6893e6bd4d85"
+checksum = "4a4e4f32ae7afcbe78a5ef73b1fea1adc452b6dca5a72a7c892ef2efcebe9950"
 dependencies = [
  "annotate-snippets",
  "indexmap",
  "serde",
- "swf 0.3.0",
+ "swf",
  "winnow",
 ]
 
@@ -631,24 +613,6 @@ checksum = "7da8b5736845d9f2fcb837ea5d9e2628564b3b043a70948a3f0b778838c5fb4f"
 
 [[package]]
 name = "swf"
-version = "0.3.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b1840721af70281567fdcbbf16e81b297db77d695c7b4a64860b18da15bb401a"
-dependencies = [
- "bitflags",
- "bitstream-io",
- "encoding_rs",
- "enum-map",
- "flate2",
- "log",
- "lzma-rs",
- "num-derive",
- "num-traits",
- "simple_asn1",
-]
-
-[[package]]
-name = "swf"
 version = "0.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "367c65633c5f7e54042493c363bd0b36391acf69334599157c3071cb9cc56174"
@@ -675,7 +639,7 @@ dependencies = [
  "rascal",
  "ron",
  "serde",
- "swf 0.5.0",
+ "swf",
  "tempfile",
  "walkdir",
 ]
